@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Plato Pool</string>
+    <string name="app_full_title">Plato Pool Helper</string>
+    <string name="notification_channel_name">Floating Pool Assistant</string>
+    <string name="notification_channel_desc">Keeps screen capture and trajectory overlay active over Plato Pool.</string>
+    <string name="notification_title">Plato Pool Helper Active</string>
+    <string name="notification_text">Tap the floating puck to analyze the table.</string>
+    <string name="action_start_assistant">START FLOATING ASSISTANT</string>
+    <string name="action_stop_assistant">STOP FLOATING ASSISTANT</string>
+    <string name="cd_hero_banner">Plato Pool trajectory blueprint illustration</string>
+    <string name="cd_floating_puck">Analyze Plato Pool table</string>
+</resources>
