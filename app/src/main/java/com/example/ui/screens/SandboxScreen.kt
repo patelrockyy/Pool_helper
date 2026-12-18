@@ -130,15 +130,16 @@ fun SandboxScreen(
             }
         }
 
-        // Interactive 2:1 Plato Table Canvas
+        // Interactive 1:2 Portrait Plato Table Canvas
         InteractivePoolTableCanvas(
             balls = sandbox.balls,
             solution = activeSolution,
             onMoveBall = onMoveBall,
             onDragEnd = onSolve,
             modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2.0f)
+                .align(Alignment.CenterHorizontally)
+                .fillMaxWidth(0.76f)
+                .aspectRatio(0.52f)
         )
 
         if (sandbox.isSolving) {
@@ -272,7 +273,7 @@ private fun InteractivePoolTableCanvas(
             // 6 Pockets
             geometry.pockets.forEach { pocket ->
                 val center = toPx(pocket.center)
-                val rPx = (pocket.captureRadius / geometry.height) * feltH
+                val rPx = (pocket.captureRadius / geometry.width) * feltW
                 drawCircle(color = ObsidianSlate, radius = rPx, center = center)
                 if (solution?.candidate?.targetPocket == pocket.id) {
                     drawCircle(
@@ -331,7 +332,7 @@ private fun InteractivePoolTableCanvas(
 
                 // Ghost-ball circle
                 solution.candidate.ghostBallPosition?.let { ghost ->
-                    val rPx = (geometry.ballRadius / geometry.height) * feltH
+                    val rPx = (geometry.ballRadius / geometry.width) * feltW
                     drawCircle(
                         color = ChalkIvory.copy(alpha = 0.85f),
                         radius = rPx,
@@ -345,7 +346,7 @@ private fun InteractivePoolTableCanvas(
             }
 
             // Draw balls
-            val ballRadiusPx = (geometry.ballRadius / geometry.height) * feltH
+            val ballRadiusPx = (geometry.ballRadius / geometry.width) * feltW
             balls.forEach { ball ->
                 val center = toPx(ball.position)
                 val ballColor = when (ball.group) {

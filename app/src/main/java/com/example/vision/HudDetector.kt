@@ -60,7 +60,7 @@ class HudDetector(
         cueBall: BallState
     ): Vector2? {
         val cuePx = bounds.tableToScreen(cueBall.position, geometry)
-        val radiusPx = bounds.heightPx * geometry.ballRadius
+        val radiusPx = bounds.widthPx * geometry.ballRadius
         val hsv = FloatArray(3)
         var bestAngle = 0f
         var bestScore = 0
@@ -99,12 +99,12 @@ class HudDetector(
         height: Int,
         bounds: TableScreenBounds
     ): Float? {
-        // Scan right-side vertical strip outside the felt if present (common in Plato landscape/portrait)
-        val scanX = ((bounds.rightPx + width) * 0.5f).toInt().coerceIn(0, width - 1)
-        if (scanX <= bounds.rightPx.toInt() + 4) return null
+        // Plato Pool places the vertical power slider on the LEFT side outside the felt
+        val scanX = (bounds.leftPx * 0.36f).toInt().coerceIn(0, width - 1)
+        if (bounds.leftPx < 24f) return null
 
-        val yStart = bounds.topPx.toInt().coerceIn(0, height - 1)
-        val yEnd = bounds.bottomPx.toInt().coerceIn(yStart + 1, height - 1)
+        val yStart = (bounds.topPx + bounds.heightPx * 0.14f).toInt().coerceIn(0, height - 1)
+        val yEnd = (bounds.bottomPx - bounds.heightPx * 0.16f).toInt().coerceIn(yStart + 1, height - 1)
         val hsv = FloatArray(3)
         var activeRows = 0
         var totalRows = 0
@@ -113,8 +113,8 @@ class HudDetector(
             totalRows++
             val c = pixels[y * width + scanX]
             TableDetector.rgbToHsv(c, hsv)
-            // Warm power fill (yellow/orange/red)
-            if ((hsv[0] <= 55f || hsv[0] >= 340f) && hsv[1] > 0.55f && hsv[2] > 0.55f) {
+            // Plato green -> yellow -> orange -> red power fill
+            if ((hsv[0] <= 135f || hsv[0] >= 340f) && hsv[1] > 0.50f && hsv[2] > 0.55f) {
                 activeRows++
             }
         }

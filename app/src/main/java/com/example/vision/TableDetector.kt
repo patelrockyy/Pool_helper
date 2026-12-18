@@ -117,11 +117,11 @@ class TableDetector {
 
         val spanW = right - left
         val spanH = bottom - top
-        if (spanW < width * 0.25f || spanH < height * 0.18f) return null
+        if (spanW < width * 0.25f || spanH < height * 0.25f) return null
 
-        val aspect = spanW.toFloat() / spanH.toFloat()
-        val aspectScore = if (aspect in 1.45f..2.45f) 1.0f else 0.65f
-        val confidence = ((feltFraction * 2.2f).coerceIn(0.2f, 0.95f) * aspectScore).coerceIn(0f, 1f)
+        val verticalAspect = spanH.toFloat() / spanW.toFloat()
+        val aspectScore = if (verticalAspect in 1.65f..2.35f) 1.0f else 0.65f
+        val confidence = ((feltFraction * 2.4f).coerceIn(0.25f, 0.96f) * aspectScore).coerceIn(0f, 1f)
 
         return TableScreenBounds(
             leftPx = left.toFloat(),

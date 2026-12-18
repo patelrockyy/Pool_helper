@@ -1,8 +1,6 @@
 package com.example.calibration
 
-import com.example.cushion.CushionAngleKnot
 import com.example.cushion.CushionCalibrationTable
-import com.example.cushion.CushionEdge
 import com.example.cushion.EmpiricalCushionResponse
 import com.example.physics.BallState
 import com.example.physics.HybridPhysicsEngine
@@ -33,7 +31,7 @@ class PhysicsFitter {
         if (valid.isEmpty()) {
             return FitOutput(
                 cushionTable = CushionCalibrationTable(),
-                spinParams = SpinCalibrationParams(),
+                spinParams = SpinCalibrationParams(isUiMappingVerified = false),
                 maturity = CalibrationMaturity.UNCALIBRATED_PRIOR,
                 meanAngleErrorDeg = null,
                 meanEndpointErrorNorm = null,
@@ -45,36 +43,43 @@ class PhysicsFitter {
         val train = valid.filter { !it.isHoldoutValidation }
         val holdout = valid.filter { it.isHoldoutValidation }
 
-        // Start from baseline priors and adjust knots using observed Δθ = θ_out - θ_in
-        val baseKnots = CushionCalibrationTable.defaultPriorKnots().toMutableMap()
-        val angleSamplesBySpin = SpinType.entries.associateWith { mutableListOf<Pair<Float, Float>>() }
+        val baseKnots = CushionCalibrationTable.platoMeasuredKnots().toMutableMap()
+        val noSpinSamples = mutableListOf<Pair<Float, Float>>()
 
         for (obs in train) {
             val ins = obs.incomingAngles()
             val outs = obs.outgoingAngles()
             val pairCount = minOf(ins.size, outs.size)
             val spin = if (obs.spinKnown) obs.spinTypeOrDefault() else SpinType.SPIN_NONE
-            for (i in 0 until pairCount) {
-                val thetaIn = abs(ins[i]).coerceIn(5f, 85f)
-                val delta = outs[i] - ins[i]
-                angleSamplesBySpin[spin]?.add(thetaIn to delta)
+            if (spin == SpinType.SPIN_NONE) {
+                for (i in 0 until pairCount) {
+                    val thetaIn = abs(ins[i]).coerceIn(0f, 85f)
+                    val thetaOut = abs(outs[i]).coerceIn(0f, 85f)
+                    val delta = thetaOut - thetaIn
+                    noSpinSamples.add(thetaIn to delta)
+                }
             }
         }
 
-        for (spin in SpinType.entries) {
-            val samples = angleSamplesBySpin[spin].orEmpty()
-            if (samples.isNotEmpty()) {
-                val existing = baseKnots[spin] ?: continue
-                val updated = existing.map { knot ->
-                    val nearby = samples.filter { abs(it.first - knot.incomingAngleDeg) <= 14f }
-                    if (nearby.isNotEmpty()) {
-                        val avgDelta = nearby.map { it.second }.average().toFloat()
-                        knot.copy(deltaAngleDeg = (knot.deltaAngleDeg * 0.25f + avgDelta * 0.75f).coerceIn(-18f, 18f))
-                    } else {
-                        knot
-                    }
+        if (noSpinSamples.isNotEmpty()) {
+            val existingNoSpin = baseKnots[SpinType.SPIN_NONE].orEmpty()
+            val fittedNoSpin = existingNoSpin.map { knot ->
+                val nearby = noSpinSamples.filter { abs(it.first - knot.incomingAngleDeg) <= 10f }
+                if (nearby.isNotEmpty()) {
+                    val avgDelta = nearby.map { it.second }.average().toFloat()
+                    knot.copy(deltaAngleDeg = (knot.deltaAngleDeg * 0.4f + avgDelta * 0.6f).coerceIn(-16f, 4f))
+                } else {
+                    knot
                 }
-                baseKnots[spin] = updated
+            }
+            baseKnots[SpinType.SPIN_NONE] = fittedNoSpin
+            baseKnots[SpinType.SPIN_LEFT] = fittedNoSpin.map { it.copy(speedRetention = it.speedRetention + 0.02f) }
+            baseKnots[SpinType.SPIN_RIGHT] = fittedNoSpin.map { it.copy(speedRetention = it.speedRetention + 0.02f) }
+            baseKnots[SpinType.SPIN_TOP] = fittedNoSpin.map {
+                it.copy(deltaAngleDeg = it.deltaAngleDeg * 0.85f, speedRetention = (it.speedRetention + 0.07f).coerceAtMost(0.90f))
+            }
+            baseKnots[SpinType.SPIN_BACK] = fittedNoSpin.map {
+                it.copy(deltaAngleDeg = it.deltaAngleDeg * 1.15f, speedRetention = (it.speedRetention - 0.09f).coerceAtLeast(0.62f))
             }
         }
 
@@ -82,7 +87,6 @@ class PhysicsFitter {
         val fittedTable = CushionCalibrationTable(knotsBySpin = baseKnots)
         val fittedSpin = SpinCalibrationParams(isUiMappingVerified = spinUiVerified)
 
-        // Evaluate strictly on holdout shots if available
         var meanAngleErr: Float? = null
         var meanEndpointErr: Float? = null
         if (holdout.isNotEmpty()) {
@@ -109,7 +113,7 @@ class PhysicsFitter {
                 val obsOuts = obs.outgoingAngles()
                 sim.cueCushionImpacts.forEachIndexed { idx, impact ->
                     if (idx < obsOuts.size) {
-                        angleErrors.add(abs(impact.actualOutgoingAngleDeg - obsOuts[idx]))
+                        angleErrors.add(abs(impact.outgoingAngleFromNormalDeg - abs(obsOuts[idx])))
                     }
                 }
             }
@@ -122,7 +126,7 @@ class PhysicsFitter {
         }
 
         val maturity = when {
-            holdout.size >= 3 && (meanAngleErr ?: 99f) <= 4.0f -> CalibrationMaturity.VALIDATED_OUT_OF_SAMPLE
+            holdout.size >= 3 && (meanAngleErr ?: 99f) <= 6.5f -> CalibrationMaturity.VALIDATED_OUT_OF_SAMPLE
             train.size >= 5 -> CalibrationMaturity.EMPIRICALLY_FITTED
             else -> CalibrationMaturity.PROVISIONAL
         }

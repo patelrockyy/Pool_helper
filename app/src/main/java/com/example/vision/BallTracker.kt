@@ -114,8 +114,8 @@ class BallTracker(
         val y0 = bounds.topPx.toInt().coerceIn(0, height - 1)
         val y1 = bounds.bottomPx.toInt().coerceIn(y0 + 1, height - 1)
 
-        // Expected ball diameter in pixels
-        val expectedRadiusPx = (bounds.heightPx * geometry.ballRadius).coerceAtLeast(3f)
+        // Expected ball radius in pixels (width = 1.0f in vertical 1:2 Plato coordinates)
+        val expectedRadiusPx = (bounds.widthPx * geometry.ballRadius).coerceAtLeast(3f)
         val step = max(1, (expectedRadiusPx / 3.2f).toInt())
 
         val gridW = ((x1 - x0) / step) + 1

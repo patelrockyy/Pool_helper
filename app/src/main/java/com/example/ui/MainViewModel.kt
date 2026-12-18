@@ -52,29 +52,29 @@ data class SandboxState(
     companion object {
         fun presetBalls(preset: SandboxPreset): List<BallState> = when (preset) {
             SandboxPreset.NORMAL -> listOf(
-                BallState(0, Vector2(0.42f, 0.55f), group = BallGroup.CUE),
-                BallState(1, Vector2(1.38f, 0.34f), group = BallGroup.TARGET),
-                BallState(2, Vector2(0.95f, 0.72f), group = BallGroup.TARGET)
+                BallState(0, Vector2(0.45f, 1.45f), group = BallGroup.CUE),
+                BallState(9, Vector2(0.76f, 0.42f), group = BallGroup.TARGET),
+                BallState(2, Vector2(0.30f, 0.88f), group = BallGroup.TARGET)
             )
             SandboxPreset.KICKSHOT -> listOf(
-                BallState(0, Vector2(0.35f, 0.65f), group = BallGroup.CUE),
-                BallState(8, Vector2(0.82f, 0.52f), group = BallGroup.EIGHT),
-                BallState(3, Vector2(0.84f, 0.68f), group = BallGroup.TARGET),
-                BallState(1, Vector2(1.58f, 0.25f), group = BallGroup.TARGET)
+                BallState(0, Vector2(0.35f, 1.50f), group = BallGroup.CUE),
+                BallState(8, Vector2(0.55f, 1.06f), group = BallGroup.EIGHT),
+                BallState(3, Vector2(0.70f, 1.02f), group = BallGroup.TARGET),
+                BallState(9, Vector2(0.78f, 0.36f), group = BallGroup.TARGET)
             )
             SandboxPreset.EPIC_THREE_CUSHION -> listOf(
-                BallState(0, Vector2(0.36f, 0.28f), group = BallGroup.CUE),
-                BallState(1, Vector2(1.66f, 0.80f), group = BallGroup.TARGET),
-                BallState(8, Vector2(1.02f, 0.54f), group = BallGroup.EIGHT)
+                BallState(0, Vector2(0.28f, 1.52f), group = BallGroup.CUE),
+                BallState(9, Vector2(0.78f, 0.35f), group = BallGroup.TARGET),
+                BallState(8, Vector2(0.52f, 0.96f), group = BallGroup.EIGHT)
             )
             SandboxPreset.BANK_TRICKSHOT -> listOf(
-                BallState(0, Vector2(0.55f, 0.55f), group = BallGroup.CUE),
-                BallState(4, Vector2(1.12f, 0.32f), group = BallGroup.TARGET)
+                BallState(0, Vector2(0.52f, 1.48f), group = BallGroup.CUE),
+                BallState(4, Vector2(0.74f, 0.86f), group = BallGroup.TARGET)
             )
             SandboxPreset.COMBO_TRICKSHOT -> listOf(
-                BallState(0, Vector2(0.38f, 0.50f), group = BallGroup.CUE),
-                BallState(2, Vector2(1.08f, 0.44f), group = BallGroup.TARGET),
-                BallState(5, Vector2(1.56f, 0.24f), group = BallGroup.TARGET)
+                BallState(0, Vector2(0.42f, 1.56f), group = BallGroup.CUE),
+                BallState(2, Vector2(0.55f, 1.02f), group = BallGroup.TARGET),
+                BallState(9, Vector2(0.78f, 0.36f), group = BallGroup.TARGET)
             )
         }
     }

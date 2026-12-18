@@ -4,10 +4,10 @@ import com.example.cushion.CushionEdge
 
 enum class PocketId(val label: String, val shortCode: String) {
     TOP_LEFT("Top-Left", "TL"),
-    TOP_CENTER("Top-Center", "TC"),
     TOP_RIGHT("Top-Right", "TR"),
+    MIDDLE_LEFT("Middle-Left", "ML"),
+    MIDDLE_RIGHT("Middle-Right", "MR"),
     BOTTOM_LEFT("Bottom-Left", "BL"),
-    BOTTOM_CENTER("Bottom-Center", "BC"),
     BOTTOM_RIGHT("Bottom-Right", "BR")
 }
 
@@ -19,23 +19,23 @@ data class Pocket(
 )
 
 /**
- * Normalized 2:1 Plato Pool table coordinate system:
- * X in [0.0 .. 2.0] (left rail = 0, right rail = 2)
- * Y in [0.0 .. 1.0] (top rail = 0, bottom rail = 1)
+ * Calibrated Plato Pool portrait table coordinate system (measured 373x740 px -> 1:2 vertical):
+ * X in [0.0 .. 1.0] (left rail = 0, right rail = 1)
+ * Y in [0.0 .. 2.0] (top rail = 0, bottom rail = 2)
  */
 data class TableGeometry(
-    val width: Float = 2.0f,
-    val height: Float = 1.0f,
+    val width: Float = 1.0f,
+    val height: Float = 2.0f,
     val ballRadius: Float = DEFAULT_BALL_RADIUS,
-    val cornerPocketRadius: Float = 0.068f,
-    val sidePocketRadius: Float = 0.062f
+    val cornerPocketRadius: Float = 0.072f,
+    val sidePocketRadius: Float = 0.066f
 ) {
     val pockets: List<Pocket> = listOf(
         Pocket(PocketId.TOP_LEFT, Vector2(0.015f, 0.015f), cornerPocketRadius, isCorner = true),
-        Pocket(PocketId.TOP_CENTER, Vector2(width * 0.5f, -0.012f), sidePocketRadius, isCorner = false),
         Pocket(PocketId.TOP_RIGHT, Vector2(width - 0.015f, 0.015f), cornerPocketRadius, isCorner = true),
+        Pocket(PocketId.MIDDLE_LEFT, Vector2(-0.012f, height * 0.5f), sidePocketRadius, isCorner = false),
+        Pocket(PocketId.MIDDLE_RIGHT, Vector2(width + 0.012f, height * 0.5f), sidePocketRadius, isCorner = false),
         Pocket(PocketId.BOTTOM_LEFT, Vector2(0.015f, height - 0.015f), cornerPocketRadius, isCorner = true),
-        Pocket(PocketId.BOTTOM_CENTER, Vector2(width * 0.5f, height + 0.012f), sidePocketRadius, isCorner = false),
         Pocket(PocketId.BOTTOM_RIGHT, Vector2(width - 0.015f, height - 0.015f), cornerPocketRadius, isCorner = true)
     )
 
@@ -67,6 +67,7 @@ data class TableGeometry(
     }
 
     companion object {
-        const val DEFAULT_BALL_RADIUS = 0.0285f
+        /** Measured from 720x1280 Plato video: cue ball radius ~12.5px / 373px table width. */
+        const val DEFAULT_BALL_RADIUS = 0.0335f
     }
 }

@@ -14,6 +14,7 @@ data class CushionImpactEvent(
     val incomingAngleDeg: Float,
     val idealOutgoingAngleDeg: Float,
     val actualOutgoingAngleDeg: Float,
+    val outgoingAngleFromNormalDeg: Float,
     val deltaAngleDeg: Float,
     val speedBefore: Float,
     val speedAfter: Float,
@@ -64,10 +65,10 @@ class HybridPhysicsEngine(
 ) {
 
     data class PhysicsConstants(
-        val maxInitialSpeed: Float = 3.85f,
-        val minInitialSpeed: Float = 0.55f,
-        val rollingDeceleration: Float = 0.52f,
-        val slidingFrictionExtra: Float = 0.14f,
+        val maxInitialSpeed: Float = 4.25f,
+        val minInitialSpeed: Float = 0.65f,
+        val rollingDeceleration: Float = 0.56f,
+        val slidingFrictionExtra: Float = 0.16f,
         val ballRestitution: Float = 0.94f,
         val stopSpeedThreshold: Float = 0.025f,
         val timeStepSec: Float = 0.0022f,
@@ -225,6 +226,7 @@ class HybridPhysicsEngine(
                                 incomingAngleDeg = rebound.incomingAngleDeg,
                                 idealOutgoingAngleDeg = rebound.idealOutgoingAngleDeg,
                                 actualOutgoingAngleDeg = rebound.actualOutgoingAngleDeg,
+                                outgoingAngleFromNormalDeg = rebound.outgoingAngleFromNormalDeg,
                                 deltaAngleDeg = rebound.deltaAngleDeg,
                                 speedBefore = b.velocity.length(),
                                 speedAfter = rebound.outgoingVelocity.length(),

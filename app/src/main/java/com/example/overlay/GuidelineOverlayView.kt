@@ -94,7 +94,7 @@ class GuidelineOverlayView(
         val sol = solution ?: return
         val cand = sol.candidate
         val sim = cand.simulation
-        val ballRadiusPx = bounds.heightPx * geometry.ballRadius
+        val ballRadiusPx = bounds.widthPx * geometry.ballRadius
 
         // 1. Cue ball trajectory polyline
         val cuePoints = sim.ballTrajectories[0].orEmpty()

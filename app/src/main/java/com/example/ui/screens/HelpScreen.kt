@@ -56,23 +56,24 @@ fun HelpScreen(modifier: Modifier = Modifier) {
         )
 
         HelpSectionCard(
-            title = "Plato Empirical Cushion Physics",
+            title = "Plato Empirical Cushion Physics (Calibrated from Videos)",
             body = """
-                Plato cushion rebounds deviate from ideal equal-angle reflection (θ_out = θ_ideal + Δθ), often losing outgoing angle depending on incoming angle, ball speed, cushion orientation, and spin.
-                Until you import screen recordings in the Video Calibration Lab, all predictions are marked "Predicted (Model)" using provisional priors—never falsely labeled verified.
+                Analysis of your Plato Pool recordings revealed:
+                • Vertical 1:2 portrait table (373×740 px felt, side pockets on Left/Right rails, ball radius 0.0335).
+                • Spin UI presets verified in exact order: [Center=None, Top=100% Top, Bottom=100% Back, Left=100% Left, Right=100% Right].
+                • No-spin angle loss: cushions lose outgoing angle toward the normal (e.g., 15.2° -> 10.9° -> 3.7° -> 1.5° across 3 bounces; 41.4° -> 38.0° at max power).
+                • Sidespin coupling: 0° head-on shots show ~0 lateral deflection (Shot 6), while oblique 15° hits jump +15.3° past no-spin (Shot 9).
             """.trimIndent(),
             accent = TrajectoryCyan
         )
 
         HelpSectionCard(
-            title = "Controlled Recordings Needed to Calibrate",
+            title = "Additional Controlled Experiments Needed",
             body = """
-                To reach "Validated vs. Video" status, record and import short Plato Pool clips covering:
-                1. 5+ no-spin rail rebounds at shallow (~20°), medium (~45°), and steep (~70°) angles.
-                2. Same 45° rebound at low (~30%), medium (~60%), and max (~100%) power.
-                3. Perpendicular cushion bounces with 100% Left and 100% Right spin (and confirm spin dial UI direction).
-                4. Straight-in object-ball hits with 100% Top and 100% Backspin.
-                5. Tag at least 3 separate shots as Holdout Validation to verify out-of-sample error.
+                To validate remaining unmeasured regimes, record and import:
+                1. Oblique 15°–35° cushion shots with 100% Left Spin to verify left/right symmetry.
+                2. Straight-in 9-ball collisions with 100% Top Spin and 100% Backspin (Video 2 used No Spin).
+                3. Low-power (~25%) angled cushion shots to tighten low-speed velocity decay.
             """.trimIndent()
         )
     }
