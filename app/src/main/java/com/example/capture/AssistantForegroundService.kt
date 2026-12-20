@@ -12,18 +12,17 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
-import com.example.calibration.CalibrationMaturity
-import com.example.calibration.CalibrationRepository
 import com.example.floating.FloatingAssistantController
+import com.example.physics.PocketId
 import com.example.physics.TableGeometry
-import com.example.ranking.RankedSolution
-import com.example.ranking.ShotRanker
 import com.example.settings.AppSettings
 import com.example.settings.SettingsRepository
-import com.example.solver.ShotObjective
-import com.example.solver.ShotSolver
+import com.example.solver.SimpleShotSolver
+import com.example.solver.SimpleShotType
+import com.example.solver.SimpleSolveResult
+import com.example.spin.SpinType
 import com.example.vision.BallTracker
-import com.example.vision.HudDetector
+import com.example.vision.DetectedBallInfo
 import com.example.vision.ShotPhase
 import com.example.vision.TableDetector
 import com.example.vision.TableScreenBounds
@@ -39,62 +38,75 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Foreground service (mediaProjection) running offline table capture,
- * trajectory solving, and the floating assistant overlay over Plato Pool.
+ * Foreground mediaProjection service driving live Plato Pool table detection,
+ * instant (< 2ms) Normal / Kickshot / Bank Shot calculation, and the 1:1 aligned floating overlay.
  */
 class AssistantForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var settingsRepo: SettingsRepository
-    private lateinit var calibrationRepo: CalibrationRepository
     private lateinit var screenCapture: ScreenCaptureManager
     private lateinit var floatingController: FloatingAssistantController
 
     private val geometry = TableGeometry()
     private val tableDetector = TableDetector()
     private val ballTracker = BallTracker(geometry)
-    private val hudDetector = HudDetector(geometry)
 
     private var currentSettings = AppSettings()
-    private var currentSolutions: List<RankedSolution> = emptyList()
-    private var selectedSolutionIdx = 0
-    private var lastBounds: TableScreenBounds? = null
-    private var lastPhase: ShotPhase = ShotPhase.UNKNOWN
+    private var lastScreenBounds: TableScreenBounds? = null
+    private var lastBalls: List<DetectedBallInfo> = emptyList()
+    private var selectedTargetBallId: Int? = null
+    private var selectedPocket: PocketId = PocketId.TOP_RIGHT
+    private var lastSolveResult: SimpleSolveResult? = null
     private var pollingJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
         settingsRepo = SettingsRepository(applicationContext)
-        calibrationRepo = CalibrationRepository(applicationContext)
         screenCapture = ScreenCaptureManager(applicationContext)
 
         floatingController = FloatingAssistantController(
             context = applicationContext,
-            onAnalyzeRequested = { triggerFrameAnalysis(forceRedetect = true) },
-            onNextSolution = { cycleSolution(+1) },
-            onPrevSolution = { cycleSolution(-1) },
-            onCycleObjective = { cycleObjective() },
-            onToggleGuidelines = { toggleGuidelines() },
+            onScanRequested = { triggerFrameScan(forceRedetect = true) },
+            onSelectBall = { ballId ->
+                selectedTargetBallId = ballId
+                recomputeInstant()
+            },
+            onSelectPocket = { pocketId ->
+                selectedPocket = pocketId
+                recomputeInstant()
+            },
+            onSelectShotType = { shotType ->
+                currentSettings = currentSettings.copy(selectedShotType = shotType)
+                serviceScope.launch { settingsRepo.updateSettings { it.copy(selectedShotType = shotType) } }
+                recomputeInstant()
+            },
+            onSelectSpin = { spin ->
+                currentSettings = currentSettings.copy(selectedSpin = spin)
+                serviceScope.launch { settingsRepo.updateSettings { it.copy(selectedSpin = spin) } }
+                recomputeInstant()
+            },
+            onOpacityChanged = { alpha ->
+                serviceScope.launch { settingsRepo.updateSettings { it.copy(floatingPanelTransparency = alpha) } }
+            },
+            onWidthChanged = { widthDp ->
+                serviceScope.launch { settingsRepo.updateSettings { it.copy(floatingPanelWidthDp = widthDp) } }
+            },
             onStopRequested = { stopSelf() }
         )
 
         serviceScope.launch {
             settingsRepo.settingsFlow.collect { settings ->
+                val physicsChanged = settings.cushionAngleLossScale != currentSettings.cushionAngleLossScale ||
+                    settings.sidespinScale != currentSettings.sidespinScale
                 currentSettings = settings
-                floatingController.applySettings(settings)
-                floatingController.renderState(
-                    lastBounds,
-                    lastPhase,
-                    currentSolutions,
-                    selectedSolutionIdx,
-                    currentSettings
-                )
+                if (physicsChanged) {
+                    recomputeInstant()
+                } else {
+                    pushUi()
+                }
             }
-        }
-
-        serviceScope.launch {
-            calibrationRepo.reportFlow.collect { /* keeps fit output warm */ }
         }
     }
 
@@ -114,135 +126,114 @@ class AssistantForegroundService : Service() {
             return START_NOT_STICKY
         }
 
-        val started = screenCapture.start(resultCode, data)
-        if (!started) {
+        if (!screenCapture.start(resultCode, data)) {
             stopSelf()
             return START_NOT_STICKY
         }
 
-        floatingController.show()
+        floatingController.show(currentSettings)
         _isRunning.value = true
-        startAutoPollingLoop()
+        startLiveWatchLoop()
         return START_STICKY
     }
 
-    private fun startAutoPollingLoop() {
+    private fun startLiveWatchLoop() {
         pollingJob?.cancel()
         pollingJob = serviceScope.launch {
+            delay(300L)
             while (true) {
-                delay(1100L)
-                if (currentSettings.autoShotDetection || currentSettings.autoTableDetection) {
-                    triggerFrameAnalysis(forceRedetect = false)
+                if (currentSettings.autoDetectTable) {
+                    triggerFrameScan(forceRedetect = false)
                 }
+                delay(750L)
             }
         }
     }
 
-    private fun triggerFrameAnalysis(forceRedetect: Boolean) {
+    private fun triggerFrameScan(forceRedetect: Boolean) {
         serviceScope.launch {
             val bitmap = screenCapture.captureLatestBitmap() ?: return@launch
             try {
-                val (bounds, tracking, ranked) = withContext(Dispatchers.Default) {
-                    val b = if (currentSettings.autoTableDetection || forceRedetect) {
-                        tableDetector.getCachedOrDetect(bitmap, forceRedetect = forceRedetect)
-                    } else lastBounds
+                val (screenBounds, tracking) = withContext(Dispatchers.Default) {
+                    val rawBounds = tableDetector.getCachedOrDetect(bitmap, forceRedetect = forceRedetect)
+                        ?: return@withContext (null to null)
 
-                    if (b == null) {
-                        return@withContext Triple(null, null, emptyList<RankedSolution>())
-                    }
-
-                    val cueGuess = ballTracker.processBitmap(bitmap, b)
-                    val hud = hudDetector.analyzeBitmap(
-                        bitmap,
-                        b,
-                        cueGuess.balls.firstOrNull { it.id == 0 }
+                    val track = ballTracker.processBitmap(
+                        bitmap = bitmap,
+                        bounds = rawBounds,
+                        gameMode = currentSettings.gameMode
                     )
-                    val updatedTracking = if (hud.aimingGuidelineDetected) {
-                        cueGuess.copy(
-                            shotPhase = if (cueGuess.shotPhase == ShotPhase.STATIONARY) {
-                                ShotPhase.AIMING
-                            } else cueGuess.shotPhase,
-                            isAimingGuidelineVisible = true
-                        )
-                    } else cueGuess
+                    // Scale coordinates from downscaled CV bitmap -> real physical screen pixels for 1:1 overlay!
+                    val fullBounds = rawBounds.scaleToScreen(
+                        screenCapture.realWidthPx,
+                        screenCapture.realHeightPx
+                    )
+                    fullBounds to track
+                }
 
-                    // Avoid computing trajectories while balls are still moving
-                    val shouldSolve = updatedTracking.shotPhase != ShotPhase.IN_PROGRESS &&
-                        updatedTracking.shotPhase != ShotPhase.CUSHION_COLLISION &&
-                        (currentSettings.autoTrajectoryCalculation || forceRedetect)
-
-                    val solutions = if (shouldSolve && updatedTracking.balls.size >= 2) {
-                        val engine = calibrationRepo.buildPhysicsEngine(geometry)
-                        val solver = ShotSolver(geometry, engine)
-                        val ranker = ShotRanker(engine)
-                        val candidates = solver.solve(
-                            balls = updatedTracking.balls,
-                            config = currentSettings.toSolverConfig()
-                        )
-                        val maturity = calibrationRepo.currentFit.value.maturity
-                        val maxCount = if (currentSettings.alternativeTrajectories) 6 else 1
-                        ranker.rank(candidates, updatedTracking.balls, maturity, maxResults = maxCount)
-                    } else {
-                        currentSolutions
+                if (screenBounds != null) {
+                    lastScreenBounds = screenBounds
+                }
+                if (tracking != null && tracking.shotPhase != ShotPhase.IN_PROGRESS) {
+                    val previousSelectedPos = selectedTargetBallId?.let { id ->
+                        lastBalls.firstOrNull { it.id == id }?.position
                     }
+                    lastBalls = tracking.detectedInfo
 
-                    Triple(b, updatedTracking, solutions)
+                    // Keep user's manually chosen ball locked if it still exists near its old spot;
+                    // NEVER auto-select a new target ball on the user's behalf.
+                    val selId = selectedTargetBallId
+                    if (selId != null && lastBalls.none { it.id == selId }) {
+                        val rematch = if (previousSelectedPos != null) {
+                            lastBalls.filter { it.id != 0 }
+                                .minByOrNull { it.position.distanceTo(previousSelectedPos) }
+                                ?.takeIf { it.position.distanceTo(previousSelectedPos) < 0.16f }
+                        } else null
+                        selectedTargetBallId = rematch?.id
+                    }
+                    recomputeInstant()
+                } else if (screenBounds == null && forceRedetect) {
+                    lastScreenBounds = null
+                    lastSolveResult = null
+                    pushUi()
                 }
-
-                lastBounds = bounds
-                if (tracking != null) {
-                    lastPhase = tracking.shotPhase
-                }
-                if (ranked.isNotEmpty() || forceRedetect) {
-                    currentSolutions = ranked
-                    selectedSolutionIdx = 0
-                }
-                floatingController.renderState(
-                    lastBounds,
-                    lastPhase,
-                    currentSolutions,
-                    selectedSolutionIdx,
-                    currentSettings
-                )
             } finally {
                 bitmap.recycle()
             }
         }
     }
 
-    private fun cycleSolution(delta: Int) {
-        if (currentSolutions.isEmpty()) return
-        selectedSolutionIdx = (selectedSolutionIdx + delta + currentSolutions.size) % currentSolutions.size
+    private fun recomputeInstant() {
+        val targetId = selectedTargetBallId
+        if (targetId == null || lastBalls.none { it.id == 0 } || lastBalls.none { it.id == targetId }) {
+            lastSolveResult = null
+            pushUi()
+            return
+        }
+        val solver = SimpleShotSolver(
+            geometry = geometry,
+            angleLossScale = currentSettings.cushionAngleLossScale,
+            sidespinScale = currentSettings.sidespinScale
+        )
+        lastSolveResult = solver.solve(
+            balls = lastBalls.map { it.toBallState() },
+            targetBallId = targetId,
+            requestedPocket = selectedPocket,
+            shotType = currentSettings.selectedShotType,
+            spin = currentSettings.selectedSpin
+        )
+        pushUi()
+    }
+
+    private fun pushUi() {
         floatingController.renderState(
-            lastBounds,
-            lastPhase,
-            currentSolutions,
-            selectedSolutionIdx,
-            currentSettings
+            bounds = lastScreenBounds,
+            balls = lastBalls,
+            selectedBallId = selectedTargetBallId,
+            requestedPocket = selectedPocket,
+            result = lastSolveResult,
+            settings = currentSettings
         )
-    }
-
-    private fun cycleObjective() {
-        val options = listOf(
-            ShotObjective.AUTOMATIC,
-            ShotObjective.NORMAL,
-            ShotObjective.KICKSHOT,
-            ShotObjective.EPIC_SHOT,
-            ShotObjective.TRICKSHOT_BANK,
-            ShotObjective.TRICKSHOT_COMBO
-        )
-        val idx = options.indexOf(currentSettings.preferredObjective)
-        val next = options[(idx + 1) % options.size]
-        serviceScope.launch {
-            settingsRepo.updateSettings { it.copy(preferredObjective = next) }
-            triggerFrameAnalysis(forceRedetect = false)
-        }
-    }
-
-    private fun toggleGuidelines() {
-        serviceScope.launch {
-            settingsRepo.updateSettings { it.copy(extendedGuidelines = !it.extendedGuidelines) }
-        }
     }
 
     private fun createNotificationChannel() {
@@ -254,8 +245,7 @@ class AssistantForegroundService : Service() {
             ).apply {
                 description = getString(R.string.notification_channel_desc)
             }
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(channel)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
 

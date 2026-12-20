@@ -35,6 +35,23 @@ data class TableScreenBounds(
     fun pocketScreenCenters(geometry: TableGeometry = TableGeometry()): Map<PocketId, Vector2> {
         return geometry.pockets.associate { it.id to tableToScreen(it.center, geometry) }
     }
+
+    /**
+     * Converts bounds detected on a downscaled capture bitmap into full physical screen pixels.
+     */
+    fun scaleToScreen(screenWidth: Int, screenHeight: Int): TableScreenBounds {
+        if (frameWidth <= 0 || frameHeight <= 0) return this
+        val sx = screenWidth.toFloat() / frameWidth.toFloat()
+        val sy = screenHeight.toFloat() / frameHeight.toFloat()
+        return copy(
+            leftPx = leftPx * sx,
+            topPx = topPx * sy,
+            rightPx = rightPx * sx,
+            bottomPx = bottomPx * sy,
+            frameWidth = screenWidth,
+            frameHeight = screenHeight
+        )
+    }
 }
 
 /**
@@ -102,8 +119,8 @@ class TableDetector {
         val colPeak = colFeltCounts.maxOrNull() ?: 0
         if (rowPeak < 3 || colPeak < 3) return null
 
-        val rowThresh = max(2, (rowPeak * 0.38f).toInt())
-        val colThresh = max(2, (colPeak * 0.38f).toInt())
+        val rowThresh = max(2, (rowPeak * 0.50f).toInt())
+        val colThresh = max(2, (colPeak * 0.50f).toInt())
 
         var top = 0
         while (top < height && rowFeltCounts[top] < rowThresh) top++
@@ -117,11 +134,11 @@ class TableDetector {
 
         val spanW = right - left
         val spanH = bottom - top
-        if (spanW < width * 0.25f || spanH < height * 0.25f) return null
+        if (spanW < width * 0.28f || spanH < height * 0.28f) return null
 
         val verticalAspect = spanH.toFloat() / spanW.toFloat()
-        val aspectScore = if (verticalAspect in 1.65f..2.35f) 1.0f else 0.65f
-        val confidence = ((feltFraction * 2.4f).coerceIn(0.25f, 0.96f) * aspectScore).coerceIn(0f, 1f)
+        val aspectScore = if (verticalAspect in 1.70f..2.28f) 1.0f else 0.65f
+        val confidence = ((feltFraction * 2.4f).coerceIn(0.25f, 0.98f) * aspectScore).coerceIn(0f, 1f)
 
         return TableScreenBounds(
             leftPx = left.toFloat(),

@@ -1,32 +1,21 @@
 package com.example.settings
 
-import com.example.solver.ShotObjective
-import com.example.solver.SolverConfig
+import com.example.solver.GameMode
+import com.example.solver.SimpleShotType
+import com.example.spin.SpinType
 
 data class AppSettings(
-    val autoTableDetection: Boolean = true,
-    val autoShotDetection: Boolean = true,
-    val autoTrajectoryCalculation: Boolean = true,
+    val gameMode: GameMode = GameMode.EIGHT_BALL,
+    val selectedShotType: SimpleShotType = SimpleShotType.NORMAL,
+    val selectedSpin: SpinType = SpinType.SPIN_NONE,
+    val autoDetectTable: Boolean = true,
     val extendedGuidelines: Boolean = true,
-    val spinRecommendations: Boolean = true,
-    val powerRecommendations: Boolean = true,
-    val alternativeTrajectories: Boolean = true,
-    val trickshotRecognition: Boolean = true,
-    val kickshotMode: Boolean = true,
-    val epicShotMode: Boolean = true,
-    val normalShots: Boolean = true,
+    val showBallIds: Boolean = true,
+    val showPocketRings: Boolean = true,
     val floatingPanelTransparency: Float = 0.88f,
-    val compactMode: Boolean = false,
-    val preferredObjective: ShotObjective = ShotObjective.AUTOMATIC
-) {
-    fun toSolverConfig(preferredTargetBallId: Int? = null): SolverConfig = SolverConfig(
-        objective = preferredObjective,
-        enableNormal = normalShots,
-        enableKickshot = kickshotMode,
-        enableEpicShot = epicShotMode,
-        enableTrickshot = trickshotRecognition,
-        enableSpinRecommendations = spinRecommendations,
-        enablePowerRecommendations = powerRecommendations,
-        preferredTargetBallId = preferredTargetBallId
-    )
-}
+    val floatingPanelWidthDp: Int = 276,
+    /** Adjustable Plato cushion angle-loss multiplier (1.0 = calibrated from your 4 videos). */
+    val cushionAngleLossScale: Float = 1.0f,
+    /** Adjustable Plato sidespin shift multiplier (1.0 = calibrated from your 4 videos). */
+    val sidespinScale: Float = 1.0f
+)

@@ -19,20 +19,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,27 +47,27 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.calibration.CalibrationMaturity
-import com.example.calibration.CalibrationReport
+import com.example.solver.GameMode
+import com.example.solver.SimpleShotType
 import com.example.ui.theme.CueGold
 import com.example.ui.theme.EmeraldFeltBright
 import com.example.ui.theme.ObsidianSlate
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusVerifiedGreen
 import com.example.ui.theme.TrajectoryCoral
+import com.example.ui.theme.TrajectoryCyan
 
 @Composable
 fun HomeScreen(
-    calibrationReport: CalibrationReport,
+    gameMode: GameMode,
+    selectedShotType: SimpleShotType,
     isAssistantRunning: Boolean,
     hasOverlayPermission: Boolean,
+    onSelectGameMode: (GameMode) -> Unit,
+    onSelectShotType: (SimpleShotType) -> Unit,
     onStartAssistant: () -> Unit,
     onStopAssistant: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
-    onOpenSandbox: () -> Unit,
-    onOpenCalibrationLab: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenHelp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -80,7 +77,7 @@ fun HomeScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Branded Hero Card with generated tournament blueprint banner
+        // Branded Hero Banner
         ElevatedCard(
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.elevatedCardColors(
@@ -90,7 +87,7 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(176.dp)
+                    .height(172.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_table_hero),
@@ -105,7 +102,7 @@ fun HomeScreen(
                             Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    ObsidianSlate.copy(alpha = 0.88f)
+                                    ObsidianSlate.copy(alpha = 0.90f)
                                 )
                             )
                         )
@@ -118,13 +115,13 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(12.dp)
+                                .size(10.dp)
                                 .clip(CircleShape)
                                 .background(EmeraldFeltBright)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "PLATO-SPECIFIC PHYSICS ENGINE",
+                            text = "PLATO-CALIBRATED LIVE OVERLAY",
                             style = MaterialTheme.typography.labelSmall,
                             color = CueGold
                         )
@@ -136,7 +133,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Offline trajectory solver, 5-spin engine & MediaProjection overlay",
+                        text = "Extended guidelines directly on your Plato Pool table",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -144,7 +141,86 @@ fun HomeScreen(
             }
         }
 
-        // Primary Floating Assistant Launch Card
+        // Manual Game Mode + Shot Type Quick Setup Card
+        Card(
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Game Mode",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GameMode.entries.forEach { mode ->
+                        val selected = gameMode == mode
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectGameMode(mode) },
+                            label = {
+                                Text(
+                                    text = mode.label,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("mode_${mode.name.lowercase()}_chip")
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Starting Shot Type",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SimpleShotType.entries.forEach { type ->
+                        val selected = selectedShotType == type
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectShotType(type) },
+                            label = {
+                                Text(
+                                    text = type.shortLabel,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = TrajectoryCyan.copy(alpha = 0.22f),
+                                selectedLabelColor = TrajectoryCyan
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("shot_${type.name.lowercase()}_chip")
+                        )
+                    }
+                }
+            }
+        }
+
+        // Primary Floating Overlay Launch Card
         Card(
             shape = MaterialTheme.shapes.medium,
             colors = CardDefaults.cardColors(
@@ -163,7 +239,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Floating Overlay Assistant",
+                        text = "Live Overlay Assistant",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Surface(
@@ -174,20 +250,35 @@ fun HomeScreen(
                             StatusAmber.copy(alpha = 0.18f)
                         }
                     ) {
-                        Text(
-                            text = if (hasOverlayPermission) "Overlay Ready" else "Overlay Needed",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (hasOverlayPermission) StatusVerifiedGreen else StatusAmber,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
+                        ) {
+                            Icon(
+                                imageVector = if (hasOverlayPermission) {
+                                    Icons.Default.CheckCircle
+                                } else {
+                                    Icons.Default.WarningAmber
+                                },
+                                contentDescription = null,
+                                tint = if (hasOverlayPermission) StatusVerifiedGreen else StatusAmber,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (hasOverlayPermission) "Overlay Ready" else "Permission Needed",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (hasOverlayPermission) StatusVerifiedGreen else StatusAmber
+                            )
+                        }
                     }
                 }
 
                 Text(
                     text = if (isAssistantRunning) {
-                        "Active over screen. Tap the floating AIM puck over Plato to solve, or long-press to toggle panel."
+                        "Running over screen. Switch to Plato Pool, select your target ball and pocket on the floating panel, and align using the live line."
                     } else {
-                        "Captures frames locally via MediaProjection and draws non-blocking trajectories over Plato Pool."
+                        "Detects the Plato table, 6 pockets, cue ball, and all colored balls locally and draws extended aiming lines directly over the game."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -231,14 +322,7 @@ fun HomeScreen(
             }
         }
 
-        // Physics Calibration Status Card
-        val maturityColor = when (calibrationReport.maturity) {
-            CalibrationMaturity.VALIDATED_OUT_OF_SAMPLE -> StatusVerifiedGreen
-            CalibrationMaturity.EMPIRICALLY_FITTED -> EmeraldFeltBright
-            CalibrationMaturity.PROVISIONAL -> CueGold
-            CalibrationMaturity.UNCALIBRATED_PRIOR -> StatusAmber
-        }
-
+        // Concise Quick Start Card
         Card(
             shape = MaterialTheme.shapes.medium,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -250,164 +334,44 @@ fun HomeScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (calibrationReport.maturity == CalibrationMaturity.VALIDATED_OUT_OF_SAMPLE) {
-                            Icons.Default.CheckCircle
-                        } else {
-                            Icons.Default.WarningAmber
-                        },
-                        contentDescription = null,
-                        tint = maturityColor
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Physics Calibration Status",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
                 Text(
-                    text = calibrationReport.maturity.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = maturityColor
+                    text = "Quick Start",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = CueGold
                 )
-                Text(
-                    text = calibrationReport.maturity.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    TelemetryMiniStat(
-                        label = "OBSERVED",
-                        value = "${calibrationReport.totalObservations}",
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryMiniStat(
-                        label = "HOLDOUT",
-                        value = "${calibrationReport.holdoutObservations}",
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryMiniStat(
-                        label = "ANGLE MAE",
-                        value = calibrationReport.meanAngleErrorDeg?.let { "%.1f°".format(it) } ?: "N/A",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                QuickStepRow("1", "Pick 8-Ball or 9-Ball above, then tap Start Floating Assistant.")
+                QuickStepRow("2", "Open Plato Pool. The panel detects the table and all balls.")
+                QuickStepRow("3", "Tap your target ball chip and desired pocket (TL–BR).")
+                QuickStepRow("4", "Switch Normal / Kick / Bank and spin (N / L / R / T / B) anytime.")
             }
         }
-
-        // Quick Navigation Grid (Sandbox, Calibration Lab, Settings, Help)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            QuickActionTile(
-                title = "Shot Sandbox",
-                subtitle = "Test Epic 3+ & Kick",
-                icon = Icons.Default.Analytics,
-                onClick = onOpenSandbox,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("nav_sandbox_tile")
-            )
-            QuickActionTile(
-                title = "Video Lab",
-                subtitle = "Calibrate from Clips",
-                icon = Icons.Default.Science,
-                onClick = onOpenCalibrationLab,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("nav_lab_tile")
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            QuickActionTile(
-                title = "Settings",
-                subtitle = "13 Modes & Overlay",
-                icon = Icons.Default.Settings,
-                onClick = onOpenSettings,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("nav_settings_tile")
-            )
-            QuickActionTile(
-                title = "Help & Protocol",
-                subtitle = "Tests & Spin Rules",
-                icon = Icons.AutoMirrored.Filled.HelpOutline,
-                onClick = onOpenHelp,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("nav_help_tile")
-            )
-        }
     }
 }
 
 @Composable
-private fun TelemetryMiniStat(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = modifier
+private fun QuickStepRow(number: String, text: String) {
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuickActionTile(
-    title: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    ElevatedCard(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            modifier = Modifier.size(24.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = number,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
         }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

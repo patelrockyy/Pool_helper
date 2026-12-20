@@ -22,9 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -53,17 +51,13 @@ import androidx.navigation.compose.rememberNavController
 import com.example.capture.AssistantForegroundService
 import com.example.capture.MediaProjectionPermissionHolder
 import com.example.ui.MainViewModel
-import com.example.ui.screens.CalibrationLabScreen
 import com.example.ui.screens.HelpScreen
 import com.example.ui.screens.HomeScreen
-import com.example.ui.screens.SandboxScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.PlatoPoolTheme
 
 object Routes {
     const val HOME = "home"
-    const val SANDBOX = "sandbox"
-    const val CALIBRATION = "calibration"
     const val SETTINGS = "settings"
     const val HELP = "help"
 }
@@ -93,10 +87,6 @@ fun PlatoPoolApp(viewModel: MainViewModel = viewModel()) {
     val navController = rememberNavController()
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val calibrationReport by viewModel.calibrationReport.collectAsStateWithLifecycle()
-    val observations by viewModel.observations.collectAsStateWithLifecycle()
-    val sandbox by viewModel.sandbox.collectAsStateWithLifecycle()
-    val videoLab by viewModel.videoLab.collectAsStateWithLifecycle()
     val isAssistantRunning by viewModel.isAssistantRunning.collectAsStateWithLifecycle()
 
     var hasOverlayPermission by remember {
@@ -156,8 +146,6 @@ fun PlatoPoolApp(viewModel: MainViewModel = viewModel()) {
 
     val tabs = listOf(
         NavTab(Routes.HOME, "Home", Icons.Default.Home),
-        NavTab(Routes.SANDBOX, "Sandbox", Icons.Default.Analytics),
-        NavTab(Routes.CALIBRATION, "Lab", Icons.Default.Science),
         NavTab(Routes.SETTINGS, "Settings", Icons.Default.Settings),
         NavTab(Routes.HELP, "Help", Icons.AutoMirrored.Filled.HelpOutline)
     )
@@ -194,39 +182,15 @@ fun PlatoPoolApp(viewModel: MainViewModel = viewModel()) {
         ) {
             composable(Routes.HOME) {
                 HomeScreen(
-                    calibrationReport = calibrationReport,
+                    gameMode = settings.gameMode,
+                    selectedShotType = settings.selectedShotType,
                     isAssistantRunning = isAssistantRunning,
                     hasOverlayPermission = hasOverlayPermission,
+                    onSelectGameMode = { mode -> viewModel.updateSettings { it.copy(gameMode = mode) } },
+                    onSelectShotType = { type -> viewModel.updateSettings { it.copy(selectedShotType = type) } },
                     onStartAssistant = ::startFloatingAssistantFlow,
                     onStopAssistant = { AssistantForegroundService.stop(context) },
-                    onRequestOverlayPermission = ::requestOverlaySettings,
-                    onOpenSandbox = { navController.navigate(Routes.SANDBOX) },
-                    onOpenCalibrationLab = { navController.navigate(Routes.CALIBRATION) },
-                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                    onOpenHelp = { navController.navigate(Routes.HELP) }
-                )
-            }
-            composable(Routes.SANDBOX) {
-                SandboxScreen(
-                    sandbox = sandbox,
-                    onSelectPreset = viewModel::loadSandboxPreset,
-                    onSelectObjective = viewModel::setSandboxObjective,
-                    onMoveBall = viewModel::moveSandboxBall,
-                    onSolve = viewModel::solveSandbox,
-                    onSelectSolution = viewModel::selectSandboxSolution
-                )
-            }
-            composable(Routes.CALIBRATION) {
-                CalibrationLabScreen(
-                    report = calibrationReport,
-                    videoLab = videoLab,
-                    observations = observations,
-                    onUpdateVideoOptions = viewModel::updateVideoTagOptions,
-                    onVideoPicked = viewModel::analyzeVideoUri,
-                    onCommitExtractedShots = viewModel::commitExtractedShots,
-                    onRunCrossValidation = viewModel::runCrossValidation,
-                    onDeleteObservation = viewModel::deleteObservation,
-                    onResetCalibration = viewModel::resetCalibration
+                    onRequestOverlayPermission = ::requestOverlaySettings
                 )
             }
             composable(Routes.SETTINGS) {

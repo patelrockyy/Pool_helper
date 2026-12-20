@@ -43,8 +43,13 @@ class ScreenCaptureManager(private val context: Context) {
     private var captureThread: HandlerThread? = null
     private var captureHandler: Handler? = null
 
-    private var captureWidth = 720
-    private var captureHeight = 1280
+    var realWidthPx: Int = 1080
+        private set
+    var realHeightPx: Int = 1920
+        private set
+
+    private var captureWidth = 540
+    private var captureHeight = 960
 
     fun start(resultCode: Int, data: Intent): Boolean {
         stop()
@@ -56,9 +61,11 @@ class ScreenCaptureManager(private val context: Context) {
         @Suppress("DEPRECATION")
         wm.defaultDisplay.getRealMetrics(metrics)
 
-        // Downscale by 2x for fast on-device CV while retaining ball circularity
-        captureWidth = (metrics.widthPixels / 2).coerceAtLeast(360)
-        captureHeight = (metrics.heightPixels / 2).coerceAtLeast(360)
+        realWidthPx = metrics.widthPixels.coerceAtLeast(360)
+        realHeightPx = metrics.heightPixels.coerceAtLeast(360)
+        // Downscale by 2x for fast on-device CV while preserving full-screen mapping via scaleToScreen()
+        captureWidth = (realWidthPx / 2).coerceAtLeast(360)
+        captureHeight = (realHeightPx / 2).coerceAtLeast(360)
         val densityDpi = metrics.densityDpi
 
         val thread = HandlerThread("PlatoCaptureThread").apply { start() }

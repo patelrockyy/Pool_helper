@@ -6,8 +6,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
-import com.example.calibration.CalibrationMaturity
-import com.example.calibration.CalibrationReport
+import com.example.solver.GameMode
+import com.example.solver.SimpleShotType
 import com.example.ui.screens.HomeScreen
 import com.example.ui.theme.PlatoPoolTheme
 import org.junit.Assert.assertEquals
@@ -32,37 +32,28 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `home screen renders primary assistant launch control and calibration status`() {
-        val report = CalibrationReport(
-            maturity = CalibrationMaturity.UNCALIBRATED_PRIOR,
-            totalObservations = 0,
-            trainingObservations = 0,
-            holdoutObservations = 0,
-            meanAngleErrorDeg = null,
-            meanEndpointErrorNorm = null,
-            parameters = emptyList(),
-            missingExperiments = listOf("No recordings imported yet.")
-        )
-
+    fun `home screen renders game mode, 3 shot types, and start assistant button`() {
         composeTestRule.setContent {
             PlatoPoolTheme {
                 HomeScreen(
-                    calibrationReport = report,
+                    gameMode = GameMode.EIGHT_BALL,
+                    selectedShotType = SimpleShotType.NORMAL,
                     isAssistantRunning = false,
                     hasOverlayPermission = true,
+                    onSelectGameMode = {},
+                    onSelectShotType = {},
                     onStartAssistant = {},
                     onStopAssistant = {},
-                    onRequestOverlayPermission = {},
-                    onOpenSandbox = {},
-                    onOpenCalibrationLab = {},
-                    onOpenSettings = {},
-                    onOpenHelp = {}
+                    onRequestOverlayPermission = {}
                 )
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("start_assistant_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_sandbox_tile").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_lab_tile").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mode_eight_ball_chip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mode_nine_ball_chip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("shot_normal_chip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("shot_kickshot_chip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("shot_bank_chip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("start_assistant_button").performScrollTo().assertIsDisplayed()
     }
 }

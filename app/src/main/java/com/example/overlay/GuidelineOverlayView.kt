@@ -7,15 +7,20 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.View
+import com.example.physics.BallGroup
+import com.example.physics.PocketId
 import com.example.physics.TableGeometry
 import com.example.physics.Vector2
-import com.example.ranking.RankedSolution
+import com.example.solver.SimpleShotSolution
+import com.example.solver.SimpleShotType
+import com.example.solver.SimpleSolveResult
+import com.example.vision.DetectedBallInfo
 import com.example.vision.TableScreenBounds
 
 /**
- * Touch-passthrough transparent overlay Canvas drawn directly over Plato Pool.
- * Uses distinct line styles for cue-ball path (solid glowing cyan/gold),
- * cushion bounce markers, ghost-ball contact ring, and object-ball path (dashed coral).
+ * Fullscreen touch-passthrough overlay drawn directly over the live Plato Pool table.
+ * Corrects for any status-bar/cutout offset via getLocationOnScreen() so guidelines
+ * align 1:1 with the real physical table coordinates.
  */
 class GuidelineOverlayView(
     context: Context,
@@ -23,63 +28,143 @@ class GuidelineOverlayView(
 ) : View(context) {
 
     private var tableBounds: TableScreenBounds? = null
-    private var solution: RankedSolution? = null
+    private var detectedBalls: List<DetectedBallInfo> = emptyList()
+    private var selectedTargetId: Int? = null
+    private var requestedPocket: PocketId = PocketId.TOP_RIGHT
+    private var solveResult: SimpleSolveResult? = null
     private var showGuidelines: Boolean = true
+    private var showBallIds: Boolean = true
+    private var showPocketRings: Boolean = true
+    private val screenLoc = IntArray(2)
 
     private val tableFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2.5f
-        color = Color.argb(110, 38, 196, 142)
+        color = Color.argb(120, 38, 196, 142)
     }
 
     private val cueLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 6f
+        strokeWidth = 7f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = Color.argb(235, 56, 189, 248) // TrajectoryCyan
+        color = Color.argb(245, 56, 189, 248) // Bright Cyan
     }
 
-    private val objectLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val cueExtendPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 5.5f
+        strokeWidth = 3.5f
+        pathEffect = DashPathEffect(floatArrayOf(12f, 12f), 0f)
+        color = Color.argb(150, 56, 189, 248)
+    }
+
+    private val targetLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 6.5f
         strokeCap = Paint.Cap.ROUND
-        pathEffect = DashPathEffect(floatArrayOf(18f, 12f), 0f)
-        color = Color.argb(240, 230, 168, 58) // CueGold
+        strokeJoin = Paint.Join.ROUND
+        color = Color.argb(245, 250, 204, 21) // Bright Gold
+    }
+
+    private val bankReboundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 6.5f
+        strokeCap = Paint.Cap.ROUND
+        pathEffect = DashPathEffect(floatArrayOf(18f, 10f), 0f)
+        color = Color.argb(245, 34, 197, 94) // Emerald
     }
 
     private val ghostRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 4f
-        pathEffect = DashPathEffect(floatArrayOf(10f, 8f), 0f)
-        color = Color.argb(240, 241, 245, 243)
+        strokeWidth = 4.5f
+        pathEffect = DashPathEffect(floatArrayOf(10f, 7f), 0f)
+        color = Color.argb(245, 255, 255, 255)
     }
 
-    private val cushionMarkerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val bounceDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.argb(245, 251, 113, 133) // TrajectoryCoral
+        color = Color.argb(250, 251, 113, 133) // Coral
     }
 
-    private val pocketHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val bounceRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3.5f
+        color = Color.WHITE
+    }
+
+    private val ballRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        color = Color.argb(190, 226, 232, 240)
+    }
+
+    private val cueRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+        color = Color.argb(235, 56, 189, 248)
+    }
+
+    private val selectedTargetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 6f
+        color = Color.argb(250, 250, 204, 21)
+    }
+
+    private val pocketIdlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f
+        color = Color.argb(120, 255, 255, 255)
+    }
+
+    private val pocketActivePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 6.5f
         color = Color.argb(245, 34, 197, 94)
+    }
+
+    private val pocketFallbackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 6.5f
+        color = Color.argb(245, 251, 146, 60) // Amber when auto-switched
+    }
+
+    private val badgeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(215, 13, 20, 24)
     }
 
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        textSize = 26f
-        isFakeBoldText = true
+        textSize = 24f
+        textAlign = Paint.Align.CENTER
+        setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD))
+    }
+
+    private val pocketLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(235, 241, 245, 249)
+        textSize = 20f
+        textAlign = Paint.Align.CENTER
+        setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD))
     }
 
     fun updateOverlay(
         bounds: TableScreenBounds?,
-        rankedSolution: RankedSolution?,
-        enabled: Boolean
+        balls: List<DetectedBallInfo>,
+        selectedBallId: Int?,
+        requestedPocketId: PocketId,
+        result: SimpleSolveResult?,
+        enabled: Boolean,
+        drawBallIds: Boolean,
+        drawPocketRings: Boolean
     ) {
         tableBounds = bounds
-        solution = rankedSolution
+        detectedBalls = balls
+        selectedTargetId = selectedBallId
+        requestedPocket = requestedPocketId
+        solveResult = result
         showGuidelines = enabled
+        showBallIds = drawBallIds
+        showPocketRings = drawPocketRings
         invalidate()
     }
 
@@ -88,39 +173,108 @@ class GuidelineOverlayView(
         if (!showGuidelines) return
         val bounds = tableBounds ?: return
 
-        // Subtle detected table alignment outline
-        canvas.drawRect(bounds.leftPx, bounds.topPx, bounds.rightPx, bounds.bottomPx, tableFramePaint)
+        getLocationOnScreen(screenLoc)
+        val offX = screenLoc[0].toFloat()
+        val offY = screenLoc[1].toFloat()
 
-        val sol = solution ?: return
-        val cand = sol.candidate
-        val sim = cand.simulation
+        canvas.save()
+        canvas.translate(-offX, -offY)
+
         val ballRadiusPx = bounds.widthPx * geometry.ballRadius
 
-        // 1. Cue ball trajectory polyline
-        val cuePoints = sim.ballTrajectories[0].orEmpty()
-        drawPolyline(canvas, bounds, cuePoints, cueLinePaint)
+        // 1. Subtle detected table frame
+        canvas.drawRect(bounds.leftPx, bounds.topPx, bounds.rightPx, bounds.bottomPx, tableFramePaint)
 
-        // 2. Object ball trajectory polyline (dashed)
-        val objPoints = sim.ballTrajectories[cand.targetBallId].orEmpty()
-        drawPolyline(canvas, bounds, objPoints, objectLinePaint)
-
-        // 3. Cushion impact markers
-        sim.cueCushionImpacts.forEachIndexed { idx, impact ->
-            val pt = bounds.tableToScreen(impact.position, geometry)
-            canvas.drawCircle(pt.x, pt.y, 9f, cushionMarkerPaint)
-            canvas.drawText("C${idx + 1}", pt.x + 12f, pt.y - 10f, labelPaint)
+        // 2. All 6 selectable pockets
+        val activeSol = (solveResult as? SimpleSolveResult.Success)?.solution
+        if (showPocketRings) {
+            for (pocket in geometry.pockets) {
+                val p = bounds.tableToScreen(pocket.center, geometry)
+                val paint = when {
+                    activeSol != null && activeSol.activePocket == pocket.id ->
+                        if (activeSol.switchedFromRequestedPocket) pocketFallbackPaint else pocketActivePaint
+                    pocket.id == requestedPocket && activeSol == null -> pocketActivePaint
+                    else -> pocketIdlePaint
+                }
+                val r = if (paint !== pocketIdlePaint) ballRadiusPx * 1.85f else ballRadiusPx * 1.35f
+                canvas.drawCircle(p.x, p.y, r, paint)
+                if (paint !== pocketIdlePaint) {
+                    canvas.drawText(pocket.id.shortCode, p.x, p.y - r - 8f, pocketLabelPaint)
+                }
+            }
         }
 
-        // 4. Ghost-ball contact point
-        cand.ghostBallPosition?.let { ghost ->
-            val gp = bounds.tableToScreen(ghost, geometry)
-            canvas.drawCircle(gp.x, gp.y, ballRadiusPx, ghostRingPaint)
+        // 3. All detected balls & selected target highlight
+        for (ball in detectedBalls) {
+            val bp = bounds.tableToScreen(ball.position, geometry)
+            val isSelected = ball.id == selectedTargetId
+            when {
+                ball.group == BallGroup.CUE -> {
+                    canvas.drawCircle(bp.x, bp.y, ballRadiusPx * 1.2f, cueRingPaint)
+                }
+                isSelected -> {
+                    canvas.drawCircle(bp.x, bp.y, ballRadiusPx * 1.45f, selectedTargetPaint)
+                }
+                else -> {
+                    canvas.drawCircle(bp.x, bp.y, ballRadiusPx * 1.1f, ballRingPaint)
+                }
+            }
+            if (showBallIds && ball.id != 0) {
+                val tag = if (ball.isStripe) "${ball.id}*" else ball.label
+                val by = bp.y - ballRadiusPx - 14f
+                canvas.drawCircle(bp.x, by - 8f, 16f, badgeBgPaint)
+                canvas.drawText(tag, bp.x, by, labelPaint)
+            }
         }
 
-        // 5. Target pocket halo
-        val pocket = geometry.pocketById(cand.targetPocket)
-        val pocketPx = bounds.tableToScreen(pocket.center, geometry)
-        canvas.drawCircle(pocketPx.x, pocketPx.y, ballRadiusPx * 1.65f, pocketHighlightPaint)
+        // 4. Extended predicted trajectory lines
+        if (activeSol != null) {
+            drawSolution(canvas, bounds, activeSol, ballRadiusPx)
+        }
+
+        canvas.restore()
+    }
+
+    private fun drawSolution(
+        canvas: Canvas,
+        bounds: TableScreenBounds,
+        sol: SimpleShotSolution,
+        ballRadiusPx: Float
+    ) {
+        // Cue trajectory (Cyan solid)
+        drawPolyline(canvas, bounds, sol.cuePath, cueLinePaint)
+
+        // Extended faint cue direction past ghost ball for easier manual alignment
+        sol.extendedCueEnd?.let { ext ->
+            val gp = bounds.tableToScreen(sol.ghostBall, geometry)
+            val ep = bounds.tableToScreen(ext, geometry)
+            canvas.drawLine(gp.x, gp.y, ep.x, ep.y, cueExtendPaint)
+        }
+
+        // Target trajectory: for Normal/Kick draw solid gold; for Bank draw gold -> bounce -> emerald dashed
+        if (sol.shotType == SimpleShotType.BANK && sol.targetPath.size >= 3) {
+            val t0 = bounds.tableToScreen(sol.targetPath[0], geometry)
+            val b1 = bounds.tableToScreen(sol.targetPath[1], geometry)
+            val p2 = bounds.tableToScreen(sol.targetPath[2], geometry)
+            canvas.drawLine(t0.x, t0.y, b1.x, b1.y, targetLinePaint)
+            canvas.drawLine(b1.x, b1.y, p2.x, p2.y, bankReboundPaint)
+        } else {
+            drawPolyline(canvas, bounds, sol.targetPath, targetLinePaint)
+        }
+
+        // Cushion contact dot (for Kickshot or Bank Shot)
+        sol.cushionHitPoint?.let { hit ->
+            val hp = bounds.tableToScreen(hit, geometry)
+            canvas.drawCircle(hp.x, hp.y, 12f, bounceDotPaint)
+            canvas.drawCircle(hp.x, hp.y, 12f, bounceRingPaint)
+            val tag = if (sol.shotType == SimpleShotType.BANK) "B1" else "C1"
+            canvas.drawText(tag, hp.x, hp.y - 20f, labelPaint)
+        }
+
+        // Ghost-ball contact ring
+        val gp = bounds.tableToScreen(sol.ghostBall, geometry)
+        canvas.drawCircle(gp.x, gp.y, ballRadiusPx, ghostRingPaint)
+        canvas.drawCircle(gp.x, gp.y, 5f, bounceRingPaint)
     }
 
     private fun drawPolyline(
