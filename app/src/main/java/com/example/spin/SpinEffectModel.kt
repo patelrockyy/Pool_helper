@@ -5,19 +5,23 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * Calibrated Plato spin parameters derived from Video 1:
+ * Calibrated Plato spin parameters derived from Videos 1, 3, and 4 (16 shots, 23+ bounces):
  * - Preset UI order verified: [Center=NONE, Top=TOP, Bottom=BACK, Left=LEFT, Right=RIGHT]
  * - Shot 6 (0° head-on, 100% Left): zero lateral deflection on perpendicular hit
- * - Shot 9 (15° oblique, 100% Right): +15.3° vs no-spin (+11.2° vs ideal)
- * - Shot 10 (38.1° oblique, 100% Right): +5.5° vs no-spin
+ * - V1_S9 (+15.0° running Right) & V3_S1 (-13.78° running Left): symmetric +11.2° / +12.0° past ideal
+ * - V4_S2 (+17.71° Left check -> +7.68° run -> +16.93° check): running side ~15.5° shift + speed preserve;
+ *   check side ~46% shift ratio + speed scrub; sidespin persists across 3-4 bounces via SpinState decay.
+ * - V4_S1 (Top) & V4_S3 (Back): match no-spin angle loss closely, diverging primarily in speed retention.
  */
 data class SpinCalibrationParams(
-    val peakSideAngleShiftRad: Float = 0.27f, // ~15.5 deg peak oblique shift
-    val sideCushionSpeedBoost: Float = 0.04f,
+    val peakSideAngleShiftRad: Float = 0.270f, // ~15.5 deg peak oblique running-side shift
+    val checkSideShiftRatio: Float = 0.46f,    // check-side shift vs running-side (measured in V4_S2)
+    val runningSideSpeedBoost: Float = 0.06f,
+    val checkSideSpeedLoss: Float = 0.08f,
     val topspinFollowTransfer: Float = 0.48f,
     val backspinDrawTransfer: Float = 0.54f,
-    val topspinCushionSpeedGain: Float = 0.07f,
-    val backspinCushionSpeedLoss: Float = 0.10f,
+    val topspinCushionSpeedGain: Float = 0.08f,
+    val backspinCushionSpeedLoss: Float = 0.08f,
     val collisionThrowRad: Float = 0.018f,
     val isUiMappingVerified: Boolean = true
 )
@@ -28,43 +32,53 @@ class SpinEffectModel(
 
     /**
      * Computes cushion rebound angular shift (in radians) from sidespin.
-     * Matches Video 1 Shots 6, 9, 10:
-     * - Near 0° perpendicular contact -> ~0 shift (Shot 6)
-     * - Peaks around 15°-25° oblique contact -> ~15° shift (Shot 9)
-     * - Tapers toward ~5° at 38°-45° (Shot 10)
+     * Note: tangent = (-normal.y, normal.x) points to player's LEFT when facing the wall,
+     * while sideIntensity = -1 for SPIN_LEFT and +1 for SPIN_RIGHT.
+     * Therefore (-sideIntensity * tangentialVelocity) > 0 means RUNNING side.
      */
     fun cushionAngleShiftRadians(
         spinState: SpinState,
         incomingSpeed: Float,
         incomingFromNormalDeg: Float = 20f,
-        bounceIndex: Int = 0
+        tangentialVelocity: Float = 0f
     ): Float {
         if (abs(spinState.sideIntensity) < 0.02f) return 0f
 
         val obliqueWeight = when {
             incomingFromNormalDeg < 2f -> 0f
-            incomingFromNormalDeg < 14f -> ((incomingFromNormalDeg - 2f) / 12f).coerceIn(0f, 1f)
-            incomingFromNormalDeg <= 22f -> 1.0f
-            else -> (1f - ((incomingFromNormalDeg - 22f) / 24f) * 0.90f).coerceIn(0.18f, 1f)
+            incomingFromNormalDeg < 7f -> ((incomingFromNormalDeg - 2f) / 5f).coerceIn(0f, 1f)
+            incomingFromNormalDeg <= 20f -> 1.0f
+            else -> (1f - ((incomingFromNormalDeg - 20f) / 28f) * 0.65f).coerceIn(0.28f, 1f)
         }
-        val speedFactor = (0.70f + 0.30f * (incomingSpeed / 3.2f).coerceIn(0f, 1.2f))
-        val multiBounceAttenuation = when (bounceIndex) {
-            0 -> 1.0f
-            1 -> 0.55f
-            else -> 0.30f
+        val speedFactor = (0.35f + 0.65f * (incomingSpeed / 2.6f).coerceIn(0f, 1.15f))
+        val isRunning = (-spinState.sideIntensity * tangentialVelocity) >= 0f
+        val sideModeRatio = if (abs(tangentialVelocity) < 0.02f || isRunning) {
+            1.0f
+        } else {
+            params.checkSideShiftRatio
         }
-        return spinState.sideIntensity * params.peakSideAngleShiftRad * obliqueWeight * speedFactor * multiBounceAttenuation
+        return spinState.sideIntensity * params.peakSideAngleShiftRad * obliqueWeight * speedFactor * sideModeRatio
     }
 
-    fun cushionSpeedMultiplier(spinState: SpinState): Float {
+    fun cushionSpeedMultiplier(
+        spinState: SpinState,
+        tangentialVelocity: Float = 0f
+    ): Float {
         val vertical = spinState.verticalIntensity
         val verticalAdj = if (vertical > 0f) {
             vertical * params.topspinCushionSpeedGain
         } else {
             vertical * params.backspinCushionSpeedLoss
         }
-        val sideAdj = abs(spinState.sideIntensity) * params.sideCushionSpeedBoost
-        return (1f + verticalAdj + sideAdj).coerceIn(0.74f, 1.15f)
+        val sideMag = abs(spinState.sideIntensity)
+        val sideAdj = if (sideMag < 0.02f || abs(tangentialVelocity) < 0.02f) {
+            0f
+        } else if ((-spinState.sideIntensity * tangentialVelocity) >= 0f) {
+            sideMag * params.runningSideSpeedBoost
+        } else {
+            -sideMag * params.checkSideSpeedLoss
+        }
+        return (1f + verticalAdj + sideAdj).coerceIn(0.72f, 1.16f)
     }
 
     fun postCollisionVerticalImpulse(

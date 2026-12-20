@@ -153,17 +153,46 @@ class PlatoPhysicsAndSolverTest {
     }
 
     @Test
-    fun `calibration fitter validates Plato video dataset on held-out shots`() {
+    fun `left spin running symmetry and check-run-check multi-bounce match V3 and V4`() {
+        val cushion = EmpiricalCushionResponse()
+        // V3_S1: 13.78° UP into RIGHT rail with 100% Left Spin (running side -> ~25° outgoing)
+        val v3s1 = cushion.computeRebound(
+            Vector2(3.10f, -0.76f),
+            CushionEdge.RIGHT,
+            SpinState.fromType(SpinType.SPIN_LEFT),
+            0
+        )
+        assertTrue(
+            "Expected V3_S1 running Left Spin outgoing ~22..29° (was ${v3s1.outgoingAngleFromNormalDeg}°)",
+            v3s1.outgoingAngleFromNormalDeg in 21.5f..29.0f
+        )
+
+        // V4_S2: 17.71° DOWN into RIGHT rail with 100% Left Spin (check -> run -> check zigzag)
+        val spin0 = SpinState.fromType(SpinType.SPIN_LEFT)
+        val b0 = cushion.computeRebound(Vector2(3.2f, 1.02f), CushionEdge.RIGHT, spin0, 0)
+        assertTrue(
+            "Expected V4_S2 bounce 0 (check) to compress to ~4..11° (was ${b0.outgoingAngleFromNormalDeg}°)",
+            b0.outgoingAngleFromNormalDeg in 3.5f..11.5f
+        )
+        val b1 = cushion.computeRebound(b0.outgoingVelocity, CushionEdge.LEFT, spin0.decayAfterCushion(), 1)
+        assertTrue(
+            "Expected V4_S2 bounce 1 (running) to widen above bounce 0 (b0=${b0.outgoingAngleFromNormalDeg}°, b1=${b1.outgoingAngleFromNormalDeg}°)",
+            b1.outgoingAngleFromNormalDeg > b0.outgoingAngleFromNormalDeg + 3.0f
+        )
+    }
+
+    @Test
+    fun `calibration fitter validates 4-video Plato dataset on held-out shots`() {
         val fitter = PhysicsFitter()
         val emptyFit = fitter.fitAndValidate(emptyList())
         assertEquals(CalibrationMaturity.UNCALIBRATED_PRIOR, emptyFit.maturity)
 
         val videoObs = CalibrationRepository.platoVideoObservations()
         val fit = fitter.fitAndValidate(videoObs)
-        assertEquals(8, fit.trainCount)
-        assertEquals(3, fit.holdoutCount)
+        assertEquals(11, fit.trainCount)
+        assertEquals(5, fit.holdoutCount)
         assertNotNull(fit.meanAngleErrorDeg)
-        assertTrue("Holdout angle MAE should be <= 6.5° (was ${fit.meanAngleErrorDeg})", (fit.meanAngleErrorDeg ?: 99f) <= 6.5f)
+        assertTrue("Holdout angle MAE should be <= 4.0° (was ${fit.meanAngleErrorDeg})", (fit.meanAngleErrorDeg ?: 99f) <= 4.0f)
         assertEquals(CalibrationMaturity.VALIDATED_OUT_OF_SAMPLE, fit.maturity)
     }
 

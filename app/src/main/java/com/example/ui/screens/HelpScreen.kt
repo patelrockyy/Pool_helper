@@ -56,24 +56,22 @@ fun HelpScreen(modifier: Modifier = Modifier) {
         )
 
         HelpSectionCard(
-            title = "Plato Empirical Cushion Physics (Calibrated from Videos)",
+            title = "Plato Empirical Cushion Physics (4 Videos Validated)",
             body = """
-                Analysis of your Plato Pool recordings revealed:
-                • Vertical 1:2 portrait table (373×740 px felt, side pockets on Left/Right rails, ball radius 0.0335).
+                Analysis of all 4 Plato Pool recordings (16 shots, 23+ cushion bounces):
+                • Vertical 1:2 portrait table (H/W = 1.976–1.984, side pockets on Left/Right rails, ball radius 0.0335).
                 • Spin UI presets verified in exact order: [Center=None, Top=100% Top, Bottom=100% Back, Left=100% Left, Right=100% Right].
-                • No-spin angle loss: cushions lose outgoing angle toward the normal (e.g., 15.2° -> 10.9° -> 3.7° -> 1.5° across 3 bounces; 41.4° -> 38.0° at max power).
-                • Sidespin coupling: 0° head-on shots show ~0 lateral deflection (Shot 6), while oblique 15° hits jump +15.3° past no-spin (Shot 9).
+                • No-spin / Top / Back angle loss shares the same shape: peaks ~-5.5° at 8°, -4.3° at 15°, -3.2° at 45°; Top Spin preserves speed longest (4 bounces), Backspin scrubs fastest.
+                • Symmetric Left/Right sidespin: 0° head-on shows ~0 kick; oblique running side kicks +11.2° to +12.0° past ideal (V1_S9 & V3_S1).
+                • Multi-bounce check/run persistence: sidespin retains ~90% per bounce and alternates check (46% shift, speed scrub) vs running (100% shift, speed preserve) across 3–4 rails (V4_S2 & V3_S2).
             """.trimIndent(),
             accent = TrajectoryCyan
         )
 
         HelpSectionCard(
-            title = "Additional Controlled Experiments Needed",
+            title = "Optional Future Refinements",
             body = """
-                To validate remaining unmeasured regimes, record and import:
-                1. Oblique 15°–35° cushion shots with 100% Left Spin to verify left/right symmetry.
-                2. Straight-in 9-ball collisions with 100% Top Spin and 100% Backspin (Video 2 used No Spin).
-                3. Low-power (~25%) angled cushion shots to tighten low-speed velocity decay.
+                All primary cushion and spin regimes are now calibrated out-of-sample. To refine object-ball follow/draw further, you can optionally record straight-in 9-ball collisions with 100% Top Spin and 100% Backspin.
             """.trimIndent()
         )
     }

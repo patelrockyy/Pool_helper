@@ -64,22 +64,22 @@ class PhysicsFitter {
         if (noSpinSamples.isNotEmpty()) {
             val existingNoSpin = baseKnots[SpinType.SPIN_NONE].orEmpty()
             val fittedNoSpin = existingNoSpin.map { knot ->
-                val nearby = noSpinSamples.filter { abs(it.first - knot.incomingAngleDeg) <= 10f }
+                val nearby = noSpinSamples.filter { abs(it.first - knot.incomingAngleDeg) <= 5.0f }
                 if (nearby.isNotEmpty()) {
                     val avgDelta = nearby.map { it.second }.average().toFloat()
-                    knot.copy(deltaAngleDeg = (knot.deltaAngleDeg * 0.4f + avgDelta * 0.6f).coerceIn(-16f, 4f))
+                    knot.copy(deltaAngleDeg = (knot.deltaAngleDeg * 0.55f + avgDelta * 0.45f).coerceIn(-16f, 4f))
                 } else {
                     knot
                 }
             }
             baseKnots[SpinType.SPIN_NONE] = fittedNoSpin
-            baseKnots[SpinType.SPIN_LEFT] = fittedNoSpin.map { it.copy(speedRetention = it.speedRetention + 0.02f) }
-            baseKnots[SpinType.SPIN_RIGHT] = fittedNoSpin.map { it.copy(speedRetention = it.speedRetention + 0.02f) }
+            baseKnots[SpinType.SPIN_LEFT] = fittedNoSpin.map { it.copy(speedRetention = it.speedRetention + 0.01f) }
+            baseKnots[SpinType.SPIN_RIGHT] = fittedNoSpin.map { it.copy(speedRetention = it.speedRetention + 0.01f) }
             baseKnots[SpinType.SPIN_TOP] = fittedNoSpin.map {
-                it.copy(deltaAngleDeg = it.deltaAngleDeg * 0.85f, speedRetention = (it.speedRetention + 0.07f).coerceAtMost(0.90f))
+                it.copy(deltaAngleDeg = it.deltaAngleDeg * 0.88f, speedRetention = (it.speedRetention + 0.08f).coerceAtMost(0.92f))
             }
             baseKnots[SpinType.SPIN_BACK] = fittedNoSpin.map {
-                it.copy(deltaAngleDeg = it.deltaAngleDeg * 1.15f, speedRetention = (it.speedRetention - 0.09f).coerceAtLeast(0.62f))
+                it.copy(deltaAngleDeg = it.deltaAngleDeg * 0.96f, speedRetention = (it.speedRetention - 0.07f).coerceAtLeast(0.68f))
             }
         }
 

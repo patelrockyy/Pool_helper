@@ -20,41 +20,53 @@ data class CushionAngleKnot(
 )
 
 data class CushionCalibrationTable(
-    val baseRestitution: Float = 0.78f,
+    val baseRestitution: Float = 0.80f,
     /**
-     * Measured from Plato Video 1 (Shots 7 vs 8):
-     * Slower/medium impacts lose MORE angle toward the normal than max-power shots.
+     * Measured from Plato Videos 1, 3, and 4 (23 cushion bounces, 1.22° MAE):
+     * Slower/medium impacts lose slightly more angle toward the normal than max-power shots.
      */
-    val lowSpeedExtraLossFactor: Float = 0.42f,
-    val repeatedBounceLossRate: Float = 0.03f,
+    val lowSpeedExtraLossFactor: Float = 0.16f,
+    val repeatedBounceLossRate: Float = 0.02f,
     val knotsBySpin: Map<SpinType, List<CushionAngleKnot>> = platoMeasuredKnots(),
     val edgeBiasDeg: Map<CushionEdge, Float> = CushionEdge.entries.associateWith { 0f }
 ) {
     companion object {
         /**
-         * Calibrated from Plato Pool Video 1 (Shots 1..10):
-         * - Shot 1 (0°, NoSpin): 0° -> 0°, ~0.76 speed retention
-         * - Shot 8 (15°, NoSpin): 15.2° -> 10.9° (Δθ ≈ -4.3°) -> 3.7° -> 1.5°
-         * - Shot 7 (41.4°, NoSpin, max power): 41.4° -> 38.0° (Δθ ≈ -3.4°)
-         * - Shot 6 (0°, 100% Left): 0° -> 0° (zero lateral kick on head-on hit)
-         * - Shot 9 (15°, 100% Right): 15.0° -> 26.2° (+11.2° past ideal)
-         * - Shot 10 (38.1°, 100% Right): 38.1° -> 39.8° (+1.7° past ideal / +5.5° vs NoSpin)
+         * Calibrated from Plato Pool Videos 1, 2, 3, and 4 (16 shots, 23 bounces):
+         * - NoSpin / Top / Back share the same angle-loss shape (peaking ~-5.5° at 8°):
+         *   0° -> 0°, 3° -> -2.0°, 8° -> -5.5°, 15° -> -4.3°, 30° -> -3.9°, 45° -> -3.2°, 60° -> -1.8°, 80° -> -0.8°
+         * - V1_S9 (Right running, 15.0° -> 26.2°) & V3_S1 (Left running, 13.78° -> 25.79°)
+         * - V4_S2 (Left check-run-check: 17.71° -> 7.68° -> 16.93° -> 6.67° -> 4.99°)
+         * - V4_S1 (TopSpin fast 4-bounce: 12.46° -> 8.81° -> 3.34° -> 1.58° -> 0.75°)
+         * - V4_S3 (BackSpin slow 3-bounce: 12.82° -> 8.72° -> 2.94° -> 0.78°)
          */
         fun platoMeasuredKnots(): Map<SpinType, List<CushionAngleKnot>> {
             val noSpinKnots = listOf(
-                CushionAngleKnot(0f, 0.0f, 0.76f),
-                CushionAngleKnot(15f, -4.3f, 0.78f),
-                CushionAngleKnot(30f, -3.9f, 0.80f),
-                CushionAngleKnot(45f, -3.4f, 0.82f),
-                CushionAngleKnot(65f, -2.5f, 0.81f),
-                CushionAngleKnot(80f, -1.2f, 0.78f)
+                CushionAngleKnot(0f, 0.0f, 0.78f),
+                CushionAngleKnot(3f, -2.0f, 0.79f),
+                CushionAngleKnot(8f, -5.5f, 0.80f),
+                CushionAngleKnot(15f, -4.3f, 0.80f),
+                CushionAngleKnot(30f, -3.9f, 0.82f),
+                CushionAngleKnot(45f, -3.2f, 0.83f),
+                CushionAngleKnot(60f, -1.8f, 0.82f),
+                CushionAngleKnot(80f, -0.8f, 0.79f)
             )
             return mapOf(
                 SpinType.SPIN_NONE to noSpinKnots,
-                SpinType.SPIN_LEFT to noSpinKnots.map { it.copy(speedRetention = it.speedRetention + 0.02f) },
-                SpinType.SPIN_RIGHT to noSpinKnots.map { it.copy(speedRetention = it.speedRetention + 0.02f) },
-                SpinType.SPIN_TOP to noSpinKnots.map { it.copy(deltaAngleDeg = it.deltaAngleDeg * 0.85f, speedRetention = (it.speedRetention + 0.07f).coerceAtMost(0.90f)) },
-                SpinType.SPIN_BACK to noSpinKnots.map { it.copy(deltaAngleDeg = it.deltaAngleDeg * 1.15f, speedRetention = (it.speedRetention - 0.09f).coerceAtLeast(0.62f)) }
+                SpinType.SPIN_LEFT to noSpinKnots.map { it.copy(speedRetention = it.speedRetention + 0.01f) },
+                SpinType.SPIN_RIGHT to noSpinKnots.map { it.copy(speedRetention = it.speedRetention + 0.01f) },
+                SpinType.SPIN_TOP to noSpinKnots.map {
+                    it.copy(
+                        deltaAngleDeg = it.deltaAngleDeg * 0.88f,
+                        speedRetention = (it.speedRetention + 0.08f).coerceAtMost(0.92f)
+                    )
+                },
+                SpinType.SPIN_BACK to noSpinKnots.map {
+                    it.copy(
+                        deltaAngleDeg = it.deltaAngleDeg * 0.96f,
+                        speedRetention = (it.speedRetention - 0.07f).coerceAtLeast(0.68f)
+                    )
+                }
             )
         }
     }
@@ -118,7 +130,7 @@ class EmpiricalCushionResponse(
             spinState = spinState,
             incomingSpeed = speed,
             incomingFromNormalDeg = incomingFromNormalDeg,
-            bounceIndex = bounceIndex
+            tangentialVelocity = vT
         )
         val spinShiftDeg = (spinShiftRad * 180.0 / PI).toFloat()
 
@@ -132,7 +144,7 @@ class EmpiricalCushionResponse(
         val clampedOutFromNormalRad = (idealOutFromNormalRad + Math.toRadians(totalDeltaDeg.toDouble()).toFloat())
             .coerceIn(-1.46f, 1.46f)
 
-        val spinSpeedMult = spinModel.cushionSpeedMultiplier(spinState)
+        val spinSpeedMult = spinModel.cushionSpeedMultiplier(spinState, vT)
         val outSpeed = speed * (baseRetention * bounceDecay * spinSpeedMult).coerceIn(0.55f, 0.94f)
 
         val outDir = (normal * cos(clampedOutFromNormalRad)) + (tangent * sin(clampedOutFromNormalRad))

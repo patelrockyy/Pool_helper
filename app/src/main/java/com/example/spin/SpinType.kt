@@ -26,12 +26,12 @@ data class SpinState(
         else -> 0f
     }
 ) {
-    fun decayAfterCushion(retention: Float = 0.58f): SpinState = copy(
+    fun decayAfterCushion(retention: Float = 0.90f): SpinState = copy(
         sideIntensity = sideIntensity * retention,
-        verticalIntensity = verticalIntensity * (retention + 0.12f).coerceAtMost(0.9f)
+        verticalIntensity = verticalIntensity * (retention - 0.05f).coerceIn(0.6f, 0.92f)
     )
 
-    fun decayOverTime(dt: Float, decayRate: Float = 0.35f): SpinState {
+    fun decayOverTime(dt: Float, decayRate: Float = 0.10f): SpinState {
         val factor = (1f - decayRate * dt).coerceIn(0f, 1f)
         return copy(
             sideIntensity = sideIntensity * factor,

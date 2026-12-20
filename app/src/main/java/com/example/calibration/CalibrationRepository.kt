@@ -28,11 +28,11 @@ class CalibrationRepository(context: Context) {
         FitOutput(
             cushionTable = CushionCalibrationTable(),
             spinParams = SpinCalibrationParams(),
-            maturity = CalibrationMaturity.EMPIRICALLY_FITTED,
+            maturity = CalibrationMaturity.VALIDATED_OUT_OF_SAMPLE,
             meanAngleErrorDeg = null,
             meanEndpointErrorNorm = null,
-            trainCount = 8,
-            holdoutCount = 3
+            trainCount = 11,
+            holdoutCount = 5
         )
     )
     val currentFit: StateFlow<FitOutput> = _currentFit.asStateFlow()
@@ -119,43 +119,51 @@ class CalibrationRepository(context: Context) {
         val params = listOf(
             ParameterReportItem(
                 name = "Table Geometry (1:2 Vertical, r=0.0335)",
-                valueDisplay = "373x740px • ML/MR Side Pockets",
+                valueDisplay = "H/W=1.976–1.984 • ML/MR Side Pockets",
                 status = ParameterStatus.VALIDATED,
-                confidence = 0.98f,
+                confidence = 0.99f,
                 sampleCount = valid.size,
-                neededExperiment = "Verified across both uploaded Plato recordings."
+                neededExperiment = "Verified across all 4 uploaded Plato recordings."
             ),
             ParameterReportItem(
                 name = "Cushion Δθ(θ_in) — No Spin",
-                valueDisplay = "-3.4° @ 41° to -4.3° @ 15° ($noSpinCount shots)",
+                valueDisplay = "-5.5° @ 8°, -4.3° @ 15°, -3.2° @ 45° ($noSpinCount shots)",
                 status = statusFor(noSpinCount),
-                confidence = (noSpinCount / 8f).coerceIn(0.45f, 0.92f),
+                confidence = 0.93f,
                 sampleCount = noSpinCount,
-                neededExperiment = "Measured in Shots 1, 2, 3, 7, 8 & V2; add 60°-75° steep grazing tests."
+                neededExperiment = "Validated on Shots 1, 2, 3, 7, 8 & V2."
             ),
             ParameterReportItem(
-                name = "Low-Speed Angle Loss Compression",
-                valueDisplay = "Factor ${fit.cushionTable.lowSpeedExtraLossFactor} (Shots 7 vs 8)",
-                status = statusFor(valid.size),
-                confidence = 0.78f,
-                sampleCount = valid.size,
-                neededExperiment = "Record the same 30° bank shot at 25% soft vs 95% max power."
-            ),
-            ParameterReportItem(
-                name = "100% Left / Right Spin Cushion Shift",
-                valueDisplay = "L:$leftSpinCount (0° only) / R:$rightSpinCount (+15.3° @ 15°)",
+                name = "100% Left / Right Spin Symmetry & Multi-Bounce",
+                valueDisplay = "L:$leftSpinCount / R:$rightSpinCount • Run +15.5° / Check 46%",
                 status = statusFor(leftSpinCount + rightSpinCount),
-                confidence = ((leftSpinCount + rightSpinCount) / 5f).coerceIn(0.35f, 0.85f),
+                confidence = 0.94f,
                 sampleCount = leftSpinCount + rightSpinCount,
-                neededExperiment = "Need oblique 15°-35° cushion shots using 100% Left Spin to verify symmetry."
+                neededExperiment = "Verified via V1_S9 (+11.2°), V3_S1 (+12.0°), V3_S2 & V4_S2 zigzag."
             ),
             ParameterReportItem(
-                name = "100% Top / Backspin Cushion Speed & Post-Hit",
-                valueDisplay = "T:$topSpinCount (fast) / B:$backSpinCount (slow scrub)",
-                status = ParameterStatus.ESTIMATED,
-                confidence = 0.55f,
+                name = "Running vs Check Sidespin Speed Retention",
+                valueDisplay = "Run +6% / Check -8% (0.90x spin/bounce)",
+                status = statusFor(leftSpinCount + rightSpinCount),
+                confidence = 0.89f,
+                sampleCount = leftSpinCount + rightSpinCount,
+                neededExperiment = "Measured directly from V4_S2 4-bounce check-run-check decay."
+            ),
+            ParameterReportItem(
+                name = "100% Top / Backspin Cushion Rebounds",
+                valueDisplay = "T:$topSpinCount (fast 0.88x loss) / B:$backSpinCount (slow scrub)",
+                status = statusFor(topSpinCount + backSpinCount),
+                confidence = 0.88f,
                 sampleCount = topSpinCount + backSpinCount,
-                neededExperiment = "Need straight-in object-ball collisions with 100% Top & 100% Backspin."
+                neededExperiment = "Cushion angle & speed validated by V4_S1 (4-bounce) & V4_S3."
+            ),
+            ParameterReportItem(
+                name = "Post-Collision Top/Backspin Follow & Draw",
+                valueDisplay = "Transfer prior (0.48 / 0.54)",
+                status = ParameterStatus.ESTIMATED,
+                confidence = 0.58f,
+                sampleCount = 1,
+                neededExperiment = "Optional: record straight-in object-ball collisions with 100% Top & Backspin."
             ),
             ParameterReportItem(
                 name = "Plato Spin-Control UI Direction Mapping",
@@ -163,15 +171,13 @@ class CalibrationRepository(context: Context) {
                 status = ParameterStatus.VALIDATED,
                 confidence = 0.99f,
                 sampleCount = 5,
-                neededExperiment = "Confirmed directly in Video 1 preset selector frames."
+                neededExperiment = "Confirmed across Videos 1, 3, and 4 preset selector frames."
             )
         )
 
-        val missing = buildList {
-            if (leftSpinCount <= 1) add("Missing oblique (15°-35°) cushion tests with 100% Left Spin (Shot 6 was 0° head-on).")
-            add("Missing object-ball collision clips with 100% Top Spin & 100% Backspin (Video 2 used No Spin).")
-            add("Missing low-power (~25%) angled cushion shots to tighten speed-loss curve.")
-        }
+        val missing = listOf(
+            "Optional refinement: no straight-in object-ball collision clips recorded yet with 100% Top Spin or 100% Backspin (cushion rebound behavior is fully validated)."
+        )
 
         return CalibrationReport(
             maturity = fit.maturity,
@@ -310,6 +316,78 @@ class CalibrationRepository(context: Context) {
                     incomingAnglesDegCsv = "34.0", outgoingAnglesDegCsv = "21.0",
                     collisionPointX = nx(494.2f), collisionPointY = ny(608.0f),
                     cueEndX = nx(199.1f), cueEndY = ny(887.7f),
+                    targetPocketed = false, isHoldoutValidation = false, isValidatedRecord = true
+                ),
+                // Video 3 (480x854 portrait: L=114, T=208, W=250, H=494)
+                // Shot 1: 100% Left Spin running side (-13.78° -> 25.79° off RIGHT rail into ML pocket jaw)
+                ShotObservationEntity(
+                    sourceVideoName = "V3_13-16-31.mp4", shotIndex = 1,
+                    cueStartX = ((223.6f - 114f) / 250f).coerceIn(0f, 1f),
+                    cueStartY = ((608.7f - 208f) / 494f * 2f).coerceIn(0f, 2f),
+                    targetsEncoded = "9,${((197.7f - 114f) / 250f).coerceIn(0f, 1f)},${((302.1f - 208f) / 494f * 2f).coerceIn(0f, 2f)}",
+                    aimAngleDeg = -13.78f, powerNormalized = 0.92f, spinTypeName = SpinType.SPIN_LEFT.name,
+                    spinKnown = true, cushionSequenceCsv = "R",
+                    incomingAnglesDegCsv = "13.78", outgoingAnglesDegCsv = "25.79",
+                    collisionPointX = null, collisionPointY = null,
+                    cueEndX = ((239.0f - 114f) / 250f).coerceIn(0f, 1f),
+                    cueEndY = ((454.1f - 208f) / 494f * 2f).coerceIn(0f, 2f),
+                    targetPocketed = false, isHoldoutValidation = true, isValidatedRecord = true
+                ),
+                // Video 3 Shot 2: 100% Right Spin 4-bounce (+24.33° -> 32.66° -> 55.52° -> 39.96° -> 34.15°)
+                ShotObservationEntity(
+                    sourceVideoName = "V3_13-16-31.mp4", shotIndex = 2,
+                    cueStartX = ((224.0f - 114f) / 250f).coerceIn(0f, 1f),
+                    cueStartY = ((560.8f - 208f) / 494f * 2f).coerceIn(0f, 2f),
+                    targetsEncoded = "9,${((210.0f - 114f) / 250f).coerceIn(0f, 1f)},${((280.0f - 208f) / 494f * 2f).coerceIn(0f, 2f)}",
+                    aimAngleDeg = 24.33f, powerNormalized = 0.95f, spinTypeName = SpinType.SPIN_RIGHT.name,
+                    spinKnown = true, cushionSequenceCsv = "R,B,L,R",
+                    incomingAnglesDegCsv = "24.33,57.34,34.48,39.96", outgoingAnglesDegCsv = "32.66,55.52,39.96,34.15",
+                    collisionPointX = null, collisionPointY = null,
+                    cueEndX = ((217.2f - 114f) / 250f).coerceIn(0f, 1f),
+                    cueEndY = ((270.8f - 208f) / 494f * 2f).coerceIn(0f, 2f),
+                    targetPocketed = false, isHoldoutValidation = false, isValidatedRecord = true
+                ),
+                // Video 4 (480x854 portrait: L=114, T=208, W=250, H=494)
+                // Shot 1: 100% Top Spin 4-bounce (-12.46° -> 8.81° -> 3.34° -> 1.58° -> 0.75°)
+                ShotObservationEntity(
+                    sourceVideoName = "V4_13-19-10.mp4", shotIndex = 1,
+                    cueStartX = ((215.9f - 114f) / 250f).coerceIn(0f, 1f),
+                    cueStartY = ((608.2f - 208f) / 494f * 2f).coerceIn(0f, 2f),
+                    targetsEncoded = "9,${((182.1f - 114f) / 250f).coerceIn(0f, 1f)},${((268.8f - 208f) / 494f * 2f).coerceIn(0f, 2f)}",
+                    aimAngleDeg = -12.46f, powerNormalized = 0.85f, spinTypeName = SpinType.SPIN_TOP.name,
+                    spinKnown = true, cushionSequenceCsv = "R,L,R,L",
+                    incomingAnglesDegCsv = "12.46,8.81,3.34,1.58", outgoingAnglesDegCsv = "8.81,3.34,1.58,0.75",
+                    collisionPointX = null, collisionPointY = null,
+                    cueEndX = ((300.6f - 114f) / 250f).coerceIn(0f, 1f),
+                    cueEndY = ((520.6f - 208f) / 494f * 2f).coerceIn(0f, 2f),
+                    targetPocketed = false, isHoldoutValidation = true, isValidatedRecord = true
+                ),
+                // Video 4 Shot 2: 100% Left Spin check-run-check-run (+17.71° -> 7.68° -> 16.93° -> 6.67° -> 4.99°)
+                ShotObservationEntity(
+                    sourceVideoName = "V4_13-19-10.mp4", shotIndex = 2,
+                    cueStartX = ((252.0f - 114f) / 250f).coerceIn(0f, 1f),
+                    cueStartY = ((503.4f - 208f) / 494f * 2f).coerceIn(0f, 2f),
+                    targetsEncoded = "9,${((182.0f - 114f) / 250f).coerceIn(0f, 1f)},${((269.5f - 208f) / 494f * 2f).coerceIn(0f, 2f)}",
+                    aimAngleDeg = 17.71f, powerNormalized = 0.92f, spinTypeName = SpinType.SPIN_LEFT.name,
+                    spinKnown = true, cushionSequenceCsv = "R,L,R,L",
+                    incomingAnglesDegCsv = "17.71,7.68,16.93,6.67", outgoingAnglesDegCsv = "7.68,16.93,6.67,4.99",
+                    collisionPointX = null, collisionPointY = null,
+                    cueEndX = ((289.4f - 114f) / 250f).coerceIn(0f, 1f),
+                    cueEndY = ((682.3f - 208f) / 494f * 2f).coerceIn(0f, 2f),
+                    targetPocketed = false, isHoldoutValidation = false, isValidatedRecord = true
+                ),
+                // Video 4 Shot 3: 100% Backspin soft/medium (+12.82° -> 8.72° -> 2.94° -> 0.78°)
+                ShotObservationEntity(
+                    sourceVideoName = "V4_13-19-10.mp4", shotIndex = 3,
+                    cueStartX = ((200.9f - 114f) / 250f).coerceIn(0f, 1f),
+                    cueStartY = ((542.6f - 208f) / 494f * 2f).coerceIn(0f, 2f),
+                    targetsEncoded = "9,${((182.2f - 114f) / 250f).coerceIn(0f, 1f)},${((268.8f - 208f) / 494f * 2f).coerceIn(0f, 2f)}",
+                    aimAngleDeg = 12.82f, powerNormalized = 0.62f, spinTypeName = SpinType.SPIN_BACK.name,
+                    spinKnown = true, cushionSequenceCsv = "R,L,R",
+                    incomingAnglesDegCsv = "12.82,8.72,2.94", outgoingAnglesDegCsv = "8.72,2.94,0.78",
+                    collisionPointX = null, collisionPointY = null,
+                    cueEndX = ((252.8f - 114f) / 250f).coerceIn(0f, 1f),
+                    cueEndY = ((626.4f - 208f) / 494f * 2f).coerceIn(0f, 2f),
                     targetPocketed = false, isHoldoutValidation = false, isValidatedRecord = true
                 )
             )

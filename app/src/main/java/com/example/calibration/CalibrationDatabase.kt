@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [ShotObservationEntity::class, ValidationRunEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class CalibrationDatabase : RoomDatabase() {
@@ -23,7 +23,9 @@ abstract class CalibrationDatabase : RoomDatabase() {
                     context.applicationContext,
                     CalibrationDatabase::class.java,
                     "plato_calibration.db"
-                ).build().also { INSTANCE = it }
+                ).fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }
